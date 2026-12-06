@@ -1,0 +1,74 @@
+/* nocturne · GTK3 — generated from themes/{{name}}.conf */
+@define-color theme_bg_color        {{surface}};
+@define-color theme_fg_color        {{fg}};
+@define-color theme_base_color      {{bg}};
+@define-color theme_text_color      {{fg}};
+@define-color theme_selected_bg_color {{accent}};
+@define-color theme_selected_fg_color {{bg}};
+@define-color theme_unfocused_bg_color {{surface}};
+@define-color theme_unfocused_fg_color {{muted}};
+@define-color theme_unfocused_base_color {{bg}};
+@define-color theme_unfocused_text_color {{muted}};
+@define-color theme_unfocused_selected_bg_color {{accent_dim}};
+@define-color theme_unfocused_selected_fg_color {{fg}};
+
+@define-color insensitive_bg_color  {{surface}};
+@define-color insensitive_fg_color  {{muted}};
+@define-color insensitive_base_color {{bg}};
+
+@define-color borders              {{border}};
+@define-color unfocused_borders     {{border}};
+@define-color content_view_bg       {{bg}};
+@define-color text_view_bg          {{bg}};
+
+@define-color warning_color        {{warn}};
+@define-color error_color          {{err}};
+@define-color success_color        {{ok}};
+
+@define-color wm_bg                {{bg}};
+@define-color wm_border            {{border}};
+@define-color wm_title             {{fg}};
+@define-color wm_unfocused_title   {{muted}};
+@define-color wm_highlight         {{accent}};
+
+@define-color link_color           {{accent}};
+@define-color visited_link_color   {{extra}};
+
+dialog,
+messagedialog,
+popover,
+menu,
+menubar {
+    background-color: {{surface}};
+    color: {{fg}};
+}
+
+headerbar,
+.titlebar {
+    background-color: {{bg}};
+    border-bottom: 1px solid {{border}};
+    box-shadow: none;
+}
+
+headerbar:backdrop,
+.titlebar:backdrop {
+    background-color: {{bg}};
+}
+
+tooltip {
+    background-color: {{elevated}};
+    border: 1px solid {{border}};
+    border-radius: 8px;
+    color: {{fg}};
+}
+
+scrollbar slider {
+    background-color: {{border}};
+    border-radius: 8px;
+    min-width: 6px;
+    min-height: 6px;
+}
+
+scrollbar slider:hover {
+    background-color: {{accent_dim}};
+}

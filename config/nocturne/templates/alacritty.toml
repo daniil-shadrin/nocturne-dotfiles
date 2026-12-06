@@ -1,0 +1,67 @@
+[colors.primary]
+background = '{{bg}}'
+foreground = '{{fg}}'
+dim_foreground = '{{muted}}'
+bright_foreground = '{{ansi_bright_white}}'
+
+[colors.cursor]
+text = '{{bg}}'
+cursor = '{{accent}}'
+
+[colors.vi_mode_cursor]
+text = '{{bg}}'
+cursor = '{{warm}}'
+
+[colors.search.matches]
+foreground = '{{bg}}'
+background = '{{warn}}'
+
+[colors.search.focused_match]
+foreground = '{{bg}}'
+background = '{{accent}}'
+
+[colors.footer_bar]
+foreground = '{{muted}}'
+background = '{{elevated}}'
+
+[colors.hints.start]
+foreground = '{{bg}}'
+background = '{{warm}}'
+
+[colors.hints.end]
+foreground = '{{muted}}'
+background = '{{elevated}}'
+
+[colors.selection]
+text = '{{ansi_bright_white}}'
+background = '{{border}}'
+
+[colors.normal]
+black   = '{{ansi_black}}'
+red     = '{{ansi_red}}'
+green   = '{{ansi_green}}'
+yellow  = '{{ansi_yellow}}'
+blue    = '{{ansi_blue}}'
+magenta = '{{ansi_magenta}}'
+cyan    = '{{ansi_cyan}}'
+white   = '{{ansi_white}}'
+
+[colors.bright]
+black   = '{{ansi_bright_black}}'
+red     = '{{ansi_bright_red}}'
+green   = '{{ansi_bright_green}}'
+yellow  = '{{ansi_bright_yellow}}'
+blue    = '{{ansi_bright_blue}}'
+magenta = '{{ansi_bright_magenta}}'
+cyan    = '{{ansi_bright_cyan}}'
+white   = '{{ansi_bright_white}}'
+
+[colors.dim]
+black   = '{{ansi_dim_black}}'
+red     = '{{ansi_dim_red}}'
+green   = '{{ansi_dim_green}}'
+yellow  = '{{ansi_dim_yellow}}'
+blue    = '{{ansi_dim_blue}}'
+magenta = '{{ansi_dim_magenta}}'
+cyan    = '{{ansi_dim_cyan}}'
+white   = '{{ansi_dim_white}}'

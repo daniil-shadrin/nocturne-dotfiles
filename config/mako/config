@@ -1,0 +1,32 @@
+font=JetBrainsMono Nerd Font 10
+background-color=#241F2C
+text-color=#E2DDE8
+border-color=#A87EC2
+progress-color=over #322B3D
+border-size=1
+border-radius=10
+padding=12
+margin=12
+width=340
+height=140
+max-visible=5
+anchor=top-right
+layer=overlay
+default-timeout=6000
+icons=1
+max-icon-size=28
+icon-border-radius=6
+group-by=app-name
+markup=1
+
+[urgency=low]
+border-color=#322B3D
+text-color=#9A91A6
+
+[urgency=critical]
+border-color=#C46878
+text-color=#E2DDE8
+default-timeout=0
+
+[category=mpd]
+border-color=#C27EA8

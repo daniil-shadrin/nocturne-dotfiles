@@ -1,0 +1,112 @@
+# nocturne · helix — generated from themes/{{name}}.conf
+
+"attribute" = { fg = "accent", modifiers = ["bold"] }
+"type" = "accent"
+"type.enum.variant" = "warm"
+"constructor" = "info"
+"constant" = "warm"
+"constant.character" = "warm_dim"
+"constant.character.escape" = "info"
+"string" = "ok"
+"string.regexp" = "ok_dim"
+"string.special" = "info"
+"string.special.symbol" = "warm"
+"string.special.path" = { fg = "accent", underline = { color = "accent_dim", style = "line" } }
+"comment" = { fg = "fg_dim", modifiers = ["italic"] }
+"variable" = "fg"
+"variable.builtin" = "extra"
+"variable.parameter" = { fg = "fg_dim", modifiers = ["italic"] }
+"variable.other.member" = "accent"
+"label" = "warm"
+"punctuation" = "fg_dim"
+"punctuation.bracket" = "fg_dim"
+"punctuation.delimiter" = "fg_dim"
+"keyword" = { fg = "accent", modifiers = ["bold"] }
+"keyword.control" = { fg = "extra", modifiers = ["bold"] }
+"keyword.control.conditional" = { fg = "extra", modifiers = ["italic"] }
+"keyword.operator" = "info"
+"operator" = "info"
+"function" = "accent"
+"function.macro" = "warm"
+"tag" = "accent"
+"namespace" = { fg = "info", modifiers = ["italic"] }
+"special" = "extra"
+
+"markup.heading" = { fg = "accent", modifiers = ["bold"] }
+"markup.heading.1" = { fg = "accent", modifiers = ["bold"] }
+"markup.heading.2" = { fg = "warm", modifiers = ["bold"] }
+"markup.list" = "fg"
+"markup.bold" = { fg = "warm", modifiers = ["bold"] }
+"markup.italic" = { fg = "fg", modifiers = ["italic"] }
+"markup.link.url" = { fg = "info", modifiers = ["underlined"] }
+"markup.link.label" = "accent"
+"markup.link.text" = "fg"
+"markup.raw" = "ok"
+"markup.quote" = { fg = "fg_dim", modifiers = ["italic"] }
+
+"diff.plus" = "ok"
+"diff.minus" = "err"
+"diff.delta" = "warm"
+
+# User interface
+"ui.background" = { bg = "bg" }
+"ui.text" = "fg"
+"ui.text.focus" = { fg = "fg", modifiers = ["bold"] }
+"ui.cursor" = { fg = "bg", bg = "accent" }
+"ui.cursor.primary" = { fg = "bg", bg = "accent" }
+"ui.cursor.match" = { bg = "surface3", fg = "warm", modifiers = ["bold"] }
+"ui.cursorline.primary" = { bg = "surface" }
+"ui.linenr" = "fg_dim"
+"ui.linenr.selected" = "accent"
+"ui.selection" = { bg = "selection" }
+"ui.selection.primary" = { bg = "selection" }
+"ui.statusline" = { fg = "fg_dim", bg = "surface" }
+"ui.statusline.inactive" = { fg = "fg_dim", bg = "bg" }
+"ui.statusline.normal" = { fg = "bg", bg = "accent", modifiers = ["bold"] }
+"ui.statusline.insert" = { fg = "bg", bg = "ok", modifiers = ["bold"] }
+"ui.statusline.select" = { fg = "bg", bg = "warm", modifiers = ["bold"] }
+"ui.bufferline" = { fg = "fg_dim", bg = "bg" }
+"ui.bufferline.active" = { fg = "fg", bg = "surface", underline = { color = "accent", style = "line" } }
+"ui.bufferline.background" = { bg = "bg" }
+"ui.popup" = { fg = "fg", bg = "surface" }
+"ui.window" = "fg_dim"
+"ui.help" = { fg = "fg", bg = "surface" }
+"ui.virtual" = "surface3"
+"ui.virtual.ruler" = { bg = "surface" }
+"ui.virtual.indent-guide" = "surface3"
+"ui.virtual.whitespace" = "surface3"
+"ui.virtual.inlay-hint" = { fg = "fg_dim", bg = "surface", modifiers = ["dim"] }
+"ui.virtual.jump-label" = { fg = "warm", modifiers = ["bold"] }
+"ui.menu" = { fg = "fg", bg = "surface" }
+"ui.menu.selected" = { fg = "bg", bg = "accent", modifiers = ["bold"] }
+"ui.highlight" = { bg = "surface3", modifiers = ["bold"] }
+
+"diagnostic.hint" = { underline = { color = "info", style = "curl" } }
+"diagnostic.info" = { underline = { color = "info", style = "curl" } }
+"diagnostic.warning" = { underline = { color = "warn", style = "curl" } }
+"diagnostic.error" = { underline = { color = "err", style = "curl" } }
+"diagnostic.unnecessary" = { modifiers = ["dim"] }
+
+error = "err"
+warning = "warn"
+info = "info"
+hint = "ok"
+
+[palette]
+bg = "{{bg}}"
+surface = "{{surface}}"
+surface2 = "{{elevated}}"
+surface3 = "{{border}}"
+selection = "{{selection}}"
+fg = "{{fg}}"
+fg_dim = "{{muted}}"
+accent = "{{accent}}"
+accent_dim = "{{accent_dim}}"
+warm = "{{warm}}"
+warm_dim = "{{warm_dim}}"
+ok = "{{ok}}"
+ok_dim = "{{ok_dim}}"
+warn = "{{warn}}"
+err = "{{err}}"
+info = "{{info}}"
+extra = "{{extra}}"

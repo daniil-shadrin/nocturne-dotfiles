@@ -1,0 +1,147 @@
+/* nocturne · Obsidian — generated from themes/{{name}}.conf
+   snippet: .obsidian/snippets/nocturne.css (enabled automatically) */
+
+body.theme-dark,
+body.theme-light {
+    /* obsidian 1.x base scale */
+    --color-base-00: {{bg}};
+    --color-base-05: {{surface}};
+    --color-base-10: {{surface}};
+    --color-base-20: {{elevated}};
+    --color-base-25: {{elevated}};
+    --color-base-30: {{border}};
+    --color-base-35: {{border}};
+    --color-base-40: {{border}};
+    --color-base-50: {{muted}};
+    --color-base-60: {{muted}};
+    --color-base-70: {{fg}};
+    --color-base-100: {{fg}};
+
+    --color-accent-hsl: {{accent_hsl}};
+    --color-accent: {{accent}};
+    --color-accent-1: {{accent_hover}};
+    --color-accent-2: {{accent}};
+
+    --color-red: {{err}};
+    --color-orange: {{warm}};
+    --color-yellow: {{warn}};
+    --color-green: {{ok}};
+    --color-cyan: {{info}};
+    --color-blue: {{accent}};
+    --color-purple: {{extra}};
+    --color-pink: {{extra}};
+
+    /* classic variables */
+    --background-primary: {{bg}};
+    --background-primary-alt: {{surface}};
+    --background-secondary: {{surface}};
+    --background-secondary-alt: {{elevated}};
+    --background-modifier-border: {{border}};
+    --background-modifier-border-hover: {{border}};
+    --background-modifier-hover: {{elevated}};
+    --background-modifier-active-hover: {{elevated}};
+    --background-modifier-form-field: {{surface}};
+    --background-modifier-form-field-highlighted: {{elevated}};
+    --background-modifier-box-shadow: {{bg}};
+    --background-modifier-cover: {{bg}}e6;
+    --background-modifier-success: {{ok}}22;
+    --background-modifier-error: {{err}}22;
+    --background-modifier-error-rgb: {{err_rgb}};
+
+    --text-normal: {{fg}};
+    --text-muted: {{muted}};
+    --text-faint: {{muted}}99;
+    --text-on-accent: {{bg}};
+    --text-on-accent-inverted: {{accent}};
+    --text-error: {{err}};
+    --text-success: {{ok}};
+    --text-warning: {{warn}};
+    --text-accent: {{accent}};
+    --text-accent-hover: {{accent_hover}};
+    --text-selection: {{accent}}33;
+    --text-highlight-bg: {{warn}}33;
+    --text-highlight-bg-active: {{warn}}55;
+
+    --interactive-normal: {{elevated}};
+    --interactive-hover: {{elevated}};
+    --interactive-accent: {{accent}};
+    --interactive-accent-hover: {{accent_hover}};
+    --interactive-accent-rgb: {{accent_rgb}};
+    --interactive-success: {{ok}};
+
+    --scrollbar-bg: transparent;
+    --scrollbar-thumb-bg: {{border}};
+    --scrollbar-active-thumb-bg: {{accent}}66;
+
+    --tab-background-active: {{surface}};
+    --tab-text-color: {{muted}};
+    --tab-text-color-focused: {{fg}};
+    --tab-text-color-focused-active: {{accent}};
+    --tab-divider-color: {{border}};
+    --tab-outline-color: {{border}};
+
+    --nav-item-color: {{muted}};
+    --nav-item-color-hover: {{fg}};
+    --nav-item-color-active: {{accent}};
+    --nav-item-background-hover: {{elevated}};
+    --nav-item-background-active: {{accent}}1f;
+    --nav-collapse-icon-color: {{muted}}99;
+
+    --titlebar-background: {{bg}};
+    --titlebar-background-focused: {{bg}};
+    --titlebar-text-color: {{muted}};
+    --titlebar-text-color-focused: {{fg}};
+
+    --status-bar-background: {{surface}};
+    --status-bar-text-color: {{muted}};
+    --status-bar-border-color: {{border}};
+
+    --code-background: {{surface}};
+    --code-normal: {{fg}};
+    --code-comment: {{muted}}b3;
+    --code-function: {{accent}};
+    --code-important: {{err}};
+    --code-keyword: {{extra}};
+    --code-operator: {{info}};
+    --code-property: {{warm}};
+    --code-punctuation: {{muted}};
+    --code-string: {{ok}};
+    --code-tag: {{accent}};
+    --code-value: {{warn}};
+
+    --blockquote-border-color: {{accent}}66;
+    --blockquote-background-color: {{surface}};
+    --hr-color: {{border}};
+
+    --checkbox-color: {{accent}};
+    --checkbox-color-hover: {{accent_hover}};
+    --checkbox-border-color: {{border}};
+    --checkbox-marker-color: {{bg}};
+
+    --tag-background: {{accent}}1f;
+    --tag-background-hover: {{accent}}33;
+    --tag-color: {{accent}};
+    --tag-color-hover: {{accent_hover}};
+
+    --graph-line: {{border}};
+    --graph-node: {{muted}};
+    --graph-node-focused: {{accent}};
+    --graph-node-tag: {{warm}};
+    --graph-node-attachment: {{info}};
+
+    --radius-s: 4px;
+    --radius-m: 8px;
+    --radius-l: 12px;
+    --input-radius: 8px;
+    --tab-radius-active: 8px 8px 0 0;
+    --font-interface-theme: "Adwaita Sans", "Inter", sans-serif;
+    --font-text-theme: "Adwaita Sans", "Inter", sans-serif;
+    --font-monospace-theme: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
+}
+
+/* hairline separators instead of heavy chrome */
+.theme-dark .workspace-tab-header-container,
+.theme-dark .workspace-leaf-resize-handle,
+.theme-dark .status-bar {
+    border-color: {{border}} !important;
+}

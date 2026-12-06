@@ -1,0 +1,951 @@
+#!/usr/bin/env python3
+"""nocturne — тема рабочего стола: палитры, обои, перезагрузка.
+
+Usage:
+  nocturne apply <theme>        применить тему
+  nocturne menu                 выбрать тему через fuzzel
+  nocturne accent [hex]         сменить акцент (создаёт тему custom)
+  nocturne wallpaper [path]     поставить обои (path или menu)
+  nocturne wallpaper menu       выбрать обои через fuzzel
+  nocturne gen-wallpaper [name] сгенерировать обои под тему
+  nocturne list                 список тем
+  nocturne current              текущая тема
+  nocturne reload               перечитать текущую тему
+
+Зависимости: python3, Pillow, numpy (для обоев), fuzzel (для меню).
+"""
+
+import json
+import os
+import re
+import hashlib
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+CFG = Path.home() / ".config" / "nocturne"
+THEMES = CFG / "themes"
+TEMPLATES = CFG / "templates"
+STATE = CFG / "state.json"
+WALLPAPERS = Path.home() / "Pictures" / "Wallpapers"
+
+HOME = Path.home()
+
+# (template, target) — всё, что перерисовывается при смене темы
+RENDER = [
+    ("waybar.css", HOME / ".config/waybar/style.css"),
+    ("fuzzel.ini", HOME / ".config/fuzzel/fuzzel.ini"),
+    ("mako.conf", HOME / ".config/mako/config"),
+    ("alacritty.toml", HOME / ".config/alacritty/themes/nocturne.toml"),
+    ("helix.toml", HOME / ".config/helix/themes/nocturne.toml"),
+    ("gtk3.css", HOME / ".config/gtk-3.0/gtk.css"),
+    ("gtk4.css", HOME / ".config/gtk-4.0/gtk.css"),
+    ("nocturne.kdl", HOME / ".config/niri/nocturne.kdl"),
+]
+
+NIRI_CONFIG = HOME / ".config/niri/config.kdl"
+NIRI_START = "// >>> nocturne colors"
+NIRI_END = "// <<< nocturne colors"
+
+HEX_RE = re.compile(r"^#?[0-9a-fA-F]{6}$")
+
+
+# ---------------------------------------------------------------- palette ----
+def hex2rgb(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def rgb2hex(rgb):
+    return "#%02X%02X%02X" % tuple(max(0, min(255, round(c))) for c in rgb)
+
+
+def mix(a, b, t):
+    """t=0 -> a, t=1 -> b"""
+    ra, ga, ba = hex2rgb(a)
+    rb, gb, bb = hex2rgb(b)
+    return rgb2hex((ra + (rb - ra) * t, ga + (gb - ga) * t, ba + (bb - ba) * t))
+
+
+def load_theme(name):
+    path = THEMES / f"{name}.conf"
+    if not path.exists():
+        die(f"нет темы «{name}» (есть: {', '.join(theme_names())})")
+    data = {}
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" in line:
+            k, v = line.split("=", 1)
+            data[k.strip()] = v.strip()
+    for req in ("accent", "bg", "surface", "elevated", "border", "fg", "muted"):
+        if req not in data:
+            die(f"{path}: отсутствует «{req}»")
+    return data
+
+
+def theme_names():
+    return sorted(p.stem for p in THEMES.glob("*.conf"))
+
+
+def tokens(theme):
+    """Плоский словарь подстановок для шаблонов."""
+    d = dict(theme)
+    accent, bg = d["accent"], d["bg"]
+    d["accent_dim"] = mix(accent, bg, 0.55)
+    d["accent_soft"] = mix(accent, bg, 0.78)
+    d["border_soft"] = mix(d["border"], bg, 0.25)
+    d["selection"] = mix(accent, bg, 0.72)
+    d["warm_dim"] = mix(d["warm"], bg, 0.35)
+    d["ok_dim"] = mix(d["ok"], bg, 0.35)
+    d["fg_dim"] = d["muted"]
+
+    # ANSI для alacritty
+    ansi = {
+        "black": d["elevated"],
+        "red": d["err"],
+        "green": d["ok"],
+        "yellow": d["warn"],
+        "blue": accent,
+        "magenta": d["extra"],
+        "cyan": d["info"],
+        "white": d["fg"],
+    }
+    for k, v in ansi.items():
+        d[f"ansi_{k}"] = v
+        d[f"ansi_bright_{k}"] = mix(v, "#ffffff", 0.22)
+        d[f"ansi_dim_{k}"] = mix(v, bg, 0.40)
+    h, sat, light = rgb_to_hsl(accent)
+    d["accent_hsl"] = f"{h:.0f}, {sat*100:.0f}%, {light*100:.0f}%"
+    d["accent_hover"] = mix(accent, "#ffffff", 0.14)
+    ra, ga, ba = hex2rgb(accent)
+    d["accent_rgb"] = f"{ra},{ga},{ba}"
+    re_, ge, be = hex2rgb(d["err"])
+    d["err_rgb"] = f"{re_},{ge},{be}"
+    d["ansi_bright_white"] = mix(d["fg"], "#ffffff", 0.55)
+    d["ansi_dim_black"] = mix(d["elevated"], bg, 0.45)
+    return d
+
+
+def render(text, vars_):
+    return re.sub(r"\{\{([a-z0-9_]+)\}\}", lambda m: vars_.get(m.group(1), m.group(0)), text)
+
+
+def write_atomic(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        try:
+            if path.read_text() == text:
+                return False
+        except OSError:
+            pass
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+    return True
+
+
+OBSIDIAN_JSON = HOME / ".config/obsidian/obsidian.json"
+OBSIDIAN_SNIPPET = "nocturne"
+
+
+def obsidian_sync(vars_):
+    """Разложить сниппет по всем хранилищам Obsidian и включить его."""
+    if not OBSIDIAN_JSON.exists():
+        return False
+    try:
+        data = json.loads(OBSIDIAN_JSON.read_text())
+    except Exception:
+        return False
+    css = render((TEMPLATES / "obsidian.css").read_text(), vars_)
+    changed = False
+    for vault in (data.get("vaults") or {}).values():
+        root = Path(vault.get("path", "")).expanduser()
+        conf = root / ".obsidian"
+        if not conf.is_dir():
+            continue
+        snip = conf / "snippets" / f"{OBSIDIAN_SNIPPET}.css"
+        changed |= write_atomic(snip, css)
+
+        app = conf / "appearance.json"
+        try:
+            appearance = json.loads(app.read_text()) if app.exists() else {}
+        except Exception:
+            appearance = {}
+        enabled = [x for x in appearance.get("enabledCssSnippets", [])
+                   if x not in (OBSIDIAN_SNIPPET, "noctalia")]
+        enabled.append(OBSIDIAN_SNIPPET)
+        if appearance.get("enabledCssSnippets") != enabled:
+            appearance["enabledCssSnippets"] = enabled
+            write_atomic(app, json.dumps(appearance, ensure_ascii=False, indent=2) + "\n")
+            changed = True
+    return changed
+
+
+# ------------------------------------------------------------------- state ---
+def read_state():
+    try:
+        return json.loads(STATE.read_text())
+    except Exception:
+        return {}
+
+
+def write_state(**kw):
+    s = read_state()
+    s.update(kw)
+    write_atomic(STATE, json.dumps(s, ensure_ascii=False, indent=2) + "\n")
+
+
+def die(msg, code=1):
+    print(f"nocturne: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+# ------------------------------------------------------------------ niri -----
+def render_niri(theme):
+    block = (TEMPLATES / "niri-colors.kdl").read_text()
+    block = render(block, theme).rstrip("\n") + "\n"
+
+    src = NIRI_CONFIG.read_text()
+    if NIRI_START not in src or NIRI_END not in src:
+        die(f"в {NIRI_CONFIG} нет маркеров nocturne")
+
+    head, rest = src.split(NIRI_START, 1)
+    _, tail = rest.split(NIRI_END, 1)
+    # не копить отступы: прошлый блок оставлял пробелы перед маркером
+    head = head.rstrip(" \t")
+    if not head.endswith("\n"):
+        head += "\n"
+    new = head + block + tail
+    if new == src:
+        return False
+
+    # сначала проверяем копию, чтобы не оставить niri без конфига
+    probe = NIRI_CONFIG.with_name(".nocturne-probe.kdl")
+    probe.write_text(new)
+    try:
+        ok = subprocess.run(["niri", "validate", "-c", str(probe)],
+                            capture_output=True, text=True)
+    finally:
+        probe.unlink(missing_ok=True)
+    if ok.returncode != 0:
+        die("niri validate не прошёл, конфиг не изменён:\n" + (ok.stderr or ok.stdout))
+    return write_atomic(NIRI_CONFIG, new)
+
+
+# ---------------------------------------------------------------- wallpaper ---
+def wallpaper_path(theme_name):
+    return WALLPAPERS / f"nocturne-{theme_name}.jpg"
+
+
+def palette_sig(theme):
+    keys = ("accent", "bg", "surface", "elevated", "border", "warm", "style", "gradient")
+    return hashlib.sha1((f"v{GEN_VERSION}|" + "|".join(theme.get(k, "") for k in keys)).encode()).hexdigest()[:16]
+
+
+GRAD_VARIANTS = ["dusk", "fog", "veil", "aurora", "mesh"]
+GEN_VERSION = "9"   # менять при правках геометрии/цветов обоев
+
+
+def grad_stops(theme, variant):
+    """Точки градиента из палитры темы (dusk / fog / veil)."""
+    bg, accent, warm = theme["bg"], theme["accent"], theme["warm"]
+    if variant == "dusk":
+        return [(0.0, mix(bg, accent, 0.22)), (0.50, mix(bg, accent, 0.075)),
+                (0.80, mix(bg, warm, 0.035)), (1.0, bg)]
+    if variant == "aurora":
+        return [(0.0, mix(bg, accent, 0.24)),
+                (0.33, mix(bg, theme["extra"], 0.20)),
+                (0.62, mix(bg, theme["info"], 0.16)),
+                (0.86, mix(bg, warm, 0.11)),
+                (1.0, bg)]
+    if variant == "veil":
+        return [(0.0, mix(bg, accent, 0.145)), (0.28, mix(bg, accent, 0.05)),
+                (0.55, bg), (1.0, bg)]
+    return [(0.0, mix(bg, accent, 0.075)), (0.55, mix(bg, accent, 0.045)),
+            (1.0, mix(bg, "#000000", 0.14))]
+
+
+def gradient_spec(theme, variant, seed=0):
+    """(kind, angle, center, stops) для линейного/радиального градиента."""
+    import random as _r
+    bg = theme["bg"]
+    if variant == "fog":
+        return ("radial", 0, (0.5, 0.45), grad_stops(theme, "fog"))
+    if variant == "aurora":
+        return ("linear", 135, None, grad_stops(theme, "aurora"))
+    if variant == "veil":
+        return ("linear", 180, None, grad_stops(theme, "veil"))
+    if variant == "dusk":
+        return ("linear", 135, None, grad_stops(theme, "dusk"))
+    # random: угол, тип, позиции и цвета из палитры
+    rnd = _r.Random(seed)
+    colors = ["accent", "extra", "info", "warm", "ok"]
+    rnd.shuffle(colors)
+    angle = rnd.choice([0, 20, 30, 45, 60, 90, 120, 135, 150, 210, 240, 300, 315])
+
+    # радиал — только как тихая засветка из угла, без колец
+    if rnd.random() < 0.15:
+        cx = rnd.choice([0.06, 0.14, 0.86, 0.94])
+        cy = rnd.choice([0.06, 0.14, 0.86, 0.94])
+        amt = rnd.uniform(0.16, 0.24)
+        stops = [(0.0, mix(bg, theme[colors[0]], amt)), (1.0, bg)]
+        return ("radial", 0, (cx, cy), stops)
+
+    n = rnd.randint(3, 4)
+    stops = []
+    pos = 0.0
+    for c in colors[:n]:
+        amt = rnd.uniform(0.13, 0.24)
+        stops.append((pos, mix(bg, theme[c], amt)))
+        pos += rnd.uniform(0.22, 0.32)
+        if pos > 0.82:
+            break
+    stops.append((1.0, bg))
+    return ("linear", angle, None, stops)
+
+
+def gen_wallpaper(theme, name=None):
+    variant = None
+    seed = 0
+    if theme.get("style") == "grad" and not name:
+        variant = read_state().get("gradient") or theme.get("gradient") or "fog"
+        seed = int(read_state().get("grad_seed", 0)) if variant == "random" else 0
+        name = f"{theme['name']}-{variant}"
+    name = name or theme["name"]
+    path = wallpaper_path(name)
+    sig_file = path.with_suffix(".sig")
+    sig = palette_sig(theme) + (f"|{variant}|{seed}" if variant else "")
+    if path.exists() and sig_file.exists() and sig_file.read_text().strip() == sig:
+        return path
+
+    import numpy as np
+    from PIL import Image
+
+    W, H = 1920, 1200
+    bg = np.array(hex2rgb(theme["bg"]), dtype=np.float32)
+    accent = np.array(hex2rgb(theme["accent"]), dtype=np.float32)
+    warm = np.array(hex2rgb(theme["warm"]), dtype=np.float32)
+    theme_extra = np.array(hex2rgb(theme.get("extra", theme["info"])), dtype=np.float32)
+
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    # мягкий вертикальный градиент
+    t = (yy / H)[..., None]
+    img = bg * (1.18 - 0.34 * t)
+
+    def lum(color):
+        r, g, b = color
+        return (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+
+    # светлый акцент (M3 primary часто почти белый) иначе выжигает обои
+    k_a = min(1.0, 0.42 / max(lum(accent), 0.25))
+    k_w = min(1.0, 0.45 / max(lum(warm), 0.25))
+
+    def glow(cx, cy, sx, sy, color, amp):
+        g = np.exp(-(((xx - cx * W) / (sx * W)) ** 2 + ((yy - cy * H) / (sy * H)) ** 2))
+        return (g[..., None] * color * amp)
+
+    r = np.sqrt(((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2)
+    rng = np.random.default_rng(7)
+
+    if theme.get("style") == "grad":
+        variant = (read_state().get("gradient")
+                   or theme.get("gradient") or "fog")
+        if variant == "mesh":
+            img = bg * (1.06 - 0.13 * t)
+            img += glow(0.20, 0.22, 0.78, 0.72, accent, 0.14)
+            img += glow(0.80, 0.28, 0.72, 0.66, theme_extra, 0.11)
+            img += glow(0.58, 0.86, 0.82, 0.72, warm, 0.10)
+            img *= np.clip(1.02 - 0.10 * r ** 2, 0.75, 1.0)[..., None]
+            img += rng.normal(0, 0.75, (H, W, 1))
+            out = np.clip(img, 0, 255).astype(np.uint8)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            Image.fromarray(out).save(path, quality=92, subsampling=2)
+            sig_file.write_text(sig)
+            return path
+        kind, angle, center, stops = gradient_spec(theme, variant, seed)
+        if kind == "radial":
+            cx, cy = center
+            d = np.sqrt(((xx - cx * W) / (0.72 * W)) ** 2
+                        + ((yy - cy * H) / (0.72 * H)) ** 2)
+            t_stop = np.clip(d, 0, 1)
+        else:
+            a = np.radians(angle)
+            dx, dy = np.sin(a), -np.cos(a)
+            proj = (xx - W / 2) * dx + (yy - H / 2) * dy
+            lo, hi = proj.min(), proj.max()
+            t_stop = (proj - lo) / (hi - lo)
+        img = np.zeros((H, W, 3), dtype=np.float32)
+        for i in range(len(stops) - 1):
+            p0, c0 = stops[i]
+            p1, c1 = stops[i + 1]
+            c0 = np.array(hex2rgb(c0), dtype=np.float32)
+            c1 = np.array(hex2rgb(c1), dtype=np.float32)
+            m = (t_stop >= p0) & (t_stop <= p1) if i < len(stops) - 2 else (t_stop >= p0)
+            k = np.clip((t_stop - p0) / max(p1 - p0, 1e-6), 0, 1)[..., None]
+            img[m] = (c0 + (c1 - c0) * k)[m]
+        # лёгкий дизер, чтобы градиент не полосился на 8 битах
+        img += rng.normal(0, 0.75, (H, W, 1))
+
+    elif theme.get("style") == "quiet":
+        # тихий вариант: почти ровное полотно, без свечения и волн
+        img = bg * (1.32 - 0.26 * t)
+        img += glow(0.30, 0.20, 0.60, 0.55, accent, 0.060)
+        img += glow(0.88, 0.96, 0.42, 0.36, warm, 0.030)
+        img *= np.clip(1.02 - 0.12 * r ** 2, 0.72, 1.0)[..., None]
+        img += rng.normal(0, 1.2, (H, W, 1))
+    else:
+        img += glow(0.30, 0.28, 0.32, 0.30, accent, 0.44 * k_a)
+        img += glow(0.18, 0.12, 0.16, 0.15, accent, 0.28 * k_a)
+        img += glow(0.86, 0.94, 0.30, 0.26, warm, 0.18 * k_w)
+
+        # линия горизонта + вода
+        horizon = int(H * 0.62)
+        band = np.exp(-(((yy - horizon) / (H * 0.03)) ** 2))[..., None]
+        img += band * accent * 0.05
+
+        depth = np.clip((yy - horizon) / (H - horizon), 0, 1)
+        waves = (np.sin(xx / 260.0 + yy / 700.0) * 0.6
+                 + np.sin(xx / 97.0 - yy / 400.0) * 0.4)
+        ripple = np.clip(waves, 0, 1) * (depth ** 0.6) * (1 - depth * 0.55)
+        img += (ripple[..., None] * accent * 0.08)
+
+        # виньетка
+        img *= np.clip(1.05 - 0.42 * r ** 2, 0.38, 1.0)[..., None]
+        img += rng.normal(0, 1.7, (H, W, 1))
+
+    out = np.clip(img, 0, 255).astype(np.uint8)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # JPEG вместо PNG: 2.0 s → 0.03 s на запись, при том же виде
+    Image.fromarray(out).save(path, quality=92, subsampling=2)
+    sig_file.write_text(sig)
+    return path
+
+
+def swaybg_pids():
+    out = subprocess.run(["pgrep", "-x", "swaybg"], capture_output=True, text=True).stdout.split()
+    return [int(p) for p in out if p.isdigit()]
+
+
+def ensure_daemon(name):
+    """Запустить awww/swww-демон и дождаться сокета."""
+    import time
+    if subprocess.run(["pgrep", "-x", name], capture_output=True).returncode != 0:
+        subprocess.Popen([name], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    for _ in range(40):
+        socks = list(Path(runtime).glob("*daemon.sock"))
+        if subprocess.run(["pgrep", "-x", name], capture_output=True).returncode == 0 and socks:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def startup_wallpaper():
+    """Автозапуск niri: awww/swww, иначе swaybg."""
+    cur = read_state().get("wallpaper") or str(WALLPAPERS / "current")
+    daemon = wallpaper_daemon()
+    if daemon and ensure_daemon(f"{daemon}-daemon"):
+        subprocess.run([daemon, "img", cur, "--transition-type", "none"],
+                       capture_output=True)
+        return
+    subprocess.Popen(["swaybg", "-i", cur, "-m", "fill"], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def wallpaper_daemon():
+    """awww/swww умеют плавную смену обоев; swaybg — нет."""
+    for name in ("awww", "swww"):
+        if shutil.which(name):
+            return name
+    return None
+
+
+def current_swaybg_image():
+    pids = subprocess.run(["pgrep", "-x", "swaybg"], capture_output=True, text=True).stdout.split()
+    for pid in pids:
+        try:
+            args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        for i, a in enumerate(args):
+            if a == b"-i" and i + 1 < len(args):
+                return os.fsdecode(args[i + 1])
+    return None
+
+
+def set_wallpaper(path, source="user"):
+    path = Path(path).expanduser().resolve()
+    if not path.exists():
+        die(f"нет файла {path}")
+    if current_swaybg_image() == str(path):
+        write_state(wallpaper=str(path), wallpaper_source=source)
+        return
+
+    # фиксированное имя для автозапуска niri
+    link = WALLPAPERS / "current"
+    try:
+        if link.is_symlink() or link.exists():
+            link.unlink()
+        link.symlink_to(path)
+    except OSError:
+        pass
+
+    daemon = wallpaper_daemon()
+    if daemon:
+        # плавная смена: awww/swww (если установлены)
+        ensure_daemon(f"{daemon}-daemon")
+        r = subprocess.run([daemon, "img", str(path), "--transition-type", "fade",
+                            "--transition-duration", "0.6", "--transition-fps", "60"],
+                           capture_output=True)
+        if r.returncode == 0:
+            for pid in swaybg_pids():
+                try:
+                    os.kill(pid, 15)
+                except OSError:
+                    pass
+            write_state(wallpaper=str(path), wallpaper_source=source)
+            return
+        # не получилось — остаёмся на swaybg
+
+    # swaybg: новый экземпляр рисуется поверх старого, старый гасим после —
+    # иначе на кадр виден пустой фон (мерцание)
+    old = swaybg_pids()
+    r = subprocess.run(["niri", "msg", "action", "spawn", "--",
+                        "swaybg", "-i", str(path), "-m", "fill"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        subprocess.Popen(["swaybg", "-i", str(path), "-m", "fill"],
+                         start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if old:
+        import time
+        time.sleep(0.25)
+        for pid in old:
+            try:
+                os.kill(pid, 15)
+            except OSError:
+                pass
+    write_state(wallpaper=str(path), wallpaper_source=source)
+
+
+# ------------------------------------------------------------------ reload ---
+def reload_apps(notify=True):
+    # waybar: SIGUSR2 перечитывает и конфиг, и style.css
+    if subprocess.run(["pgrep", "-x", "waybar"], capture_output=True).returncode == 0:
+        subprocess.run(["pkill", "-USR2", "-x", "waybar"])
+    else:
+        subprocess.run(["niri", "msg", "action", "spawn", "--", "waybar"],
+                       capture_output=True)
+    subprocess.run(["makoctl", "reload"], capture_output=True)
+    if notify:
+        subprocess.run(["notify-send", "-a", "Nocturne", "-i",
+                        "preferences-desktop-theme", "-t", "2500",
+                        "nocturne", "Тема обновлена"], capture_output=True)
+
+
+# -------------------------------------------------------------------- apply ---
+def apply(name, with_wallpaper=True, force_wallpaper=False):
+    theme = load_theme(name)
+    vars_ = tokens(theme)
+
+    changed = False
+    for tmpl, target in RENDER:
+        changed |= write_atomic(target, render((TEMPLATES / tmpl).read_text(), vars_))
+    changed |= render_niri(vars_)
+    changed |= obsidian_sync(vars_)
+
+    write_state(theme=theme["name"])
+
+    if with_wallpaper:
+        st = read_state()
+        cur = st.get("wallpaper", "")
+        swatch = st.get("wallpaper_source", "theme")
+        # обои, сгенерированные темой, считаем «своими» — иначе после смены
+        # темы останется картинка прошлой палитры
+        owned = (not cur) or swatch == "theme" or Path(cur).name.startswith("nocturne-")
+        if force_wallpaper or owned:
+            path = gen_wallpaper(theme)
+            before = current_swaybg_image()
+            set_wallpaper(path, source="theme")
+            changed |= before != str(path)
+
+    if changed:
+        reload_apps()
+    return theme
+
+
+# -------------------------------------------------------------------- menus ---
+def fuzzel(lines, prompt, placeholder=""):
+    if not shutil.which("fuzzel"):
+        die("fuzzel не найден")
+    cmd = ["fuzzel", "--dmenu", "-p", prompt, "--counter"]
+    if placeholder:
+        cmd += ["--placeholder", placeholder]
+    r = subprocess.run(cmd, input="\n".join(lines), text=True, capture_output=True)
+    if r.returncode != 0:
+        return None
+    return r.stdout.strip()
+
+
+def menu():
+    cur = read_state().get("theme", "violet")
+    items, index = [], {}
+    for n in theme_names():
+        th = load_theme(n)
+        label = th.get("label", n)
+        mark = "●" if n == cur else "○"
+        line = f"{mark}  {label}   {th['accent']}"
+        items.append(line)
+        index[line] = ("theme", n)
+    for line, action in [
+        ("◆  Палитра из обоев…", ("image", None)),
+        ("◇  Свой акцент…", ("accent", None)),
+        ("◇  M3-палитра из акцента…", ("m3", None)),
+    ]:
+        items.append(line)
+        index[line] = action
+
+    picked = fuzzel(items, "Тема ❯ ", "выберите тему")
+    if not picked:
+        return
+    kind, arg = index.get(picked, ("theme", None))
+    if kind == "theme":
+        apply(arg)
+        print(f"тема: {picked}")
+    elif kind == "accent":
+        accent_menu()
+    elif kind == "m3":
+        accent_menu(m3=True)
+    elif kind == "image":
+        files = sorted(p for p in WALLPAPERS.glob("*") if p.suffix.lower() in IMG_EXT)
+        lines = [f"○  {p.name}" for p in files]
+        labels = {line: p for line, p in zip(lines, files)}
+        choice = fuzzel(lines, "Палитра ❯ ", "картинка-источник")
+        if choice:
+            th = image_theme(labels[choice])
+            print(f"тема из обоев: {th['label']}")
+
+
+ACCENTS = [
+    ("Violet", "#9999DD"),
+    ("Azure", "#6EA8FE"),
+    ("Mint", "#8FD6B4"),
+    ("Sand", "#E0B080"),
+    ("Rose", "#F0A0B8"),
+    ("Lilac", "#B39DDB"),
+]
+
+SCHEMES = [
+    "scheme-tonal-spot",
+    "scheme-vibrant",
+    "scheme-expressive",
+    "scheme-content",
+    "scheme-fidelity",
+    "scheme-neutral",
+]
+
+
+def rgb_to_hsl(hexv):
+    r, g, b = [c / 255.0 for c in hex2rgb(hexv)]
+    mx, mn = max(r, g, b), min(r, g, b)
+    l = (mx + mn) / 2
+    if mx == mn:
+        return 0.0, 0.0, l
+    d = mx - mn
+    s = d / (2 - mx - mn) if l > 0.5 else d / (mx + mn)
+    if mx == r:
+        h = (g - b) / d + (6 if g < b else 0)
+    elif mx == g:
+        h = (b - r) / d + 2
+    else:
+        h = (r - g) / d + 4
+    return h * 60.0, s, l
+
+
+def hsl_to_hex(h, s, l):
+    h = h % 360
+    c = (1 - abs(2 * l - 1)) * s
+    x = c * (1 - abs((h / 60) % 2 - 1))
+    m = l - c / 2
+    r, g, b = [(c, x, 0), (x, c, 0), (0, c, x), (0, x, c), (x, 0, c), (c, 0, x)][int(h // 60) % 6]
+    return rgb2hex(((r + m) * 255, (g + m) * 255, (b + m) * 255))
+
+
+def night_ramp(accent_hex):
+    """Глубокая ночная рампа из оттенка акцента (наша эстетика, любой hue)."""
+    h, _, _ = rgb_to_hsl(accent_hex)
+    return {
+        "bg": hsl_to_hex(h, 0.22, 0.060),
+        "surface": hsl_to_hex(h, 0.20, 0.090),
+        "elevated": hsl_to_hex(h, 0.18, 0.130),
+        "border": hsl_to_hex(h, 0.14, 0.200),
+        "fg": hsl_to_hex(h, 0.14, 0.860),
+        "muted": hsl_to_hex(h, 0.10, 0.620),
+    }
+
+
+def matugen_tokens(source, image=False, scheme="scheme-tonal-spot", contrast=0.0, base=None):
+    """Material-3 палитра из seed-цвета или картинки (matugen --json)."""
+    if not shutil.which("matugen"):
+        die("matugen не установлен: sudo pacman -S matugen")
+    if image:
+        cmd = ["matugen", "image", str(source), "--prefer", "saturation"]
+    else:
+        cmd = ["matugen", "color", "hex", source]
+    cmd += ["-t", scheme, "--contrast", f"{contrast:g}", "-j", "hex"]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0 or not r.stdout.strip():
+        die("matugen не смог построить палитру:\n" + (r.stderr or r.stdout)[:400])
+    try:
+        colors = {k: v["dark"]["color"] for k, v in json.loads(r.stdout)["colors"].items()}
+    except Exception as e:
+        die(f"не разобрал вывод matugen: {e}")
+
+    base = base or load_theme(read_state().get("theme") or "violet")
+    if base.get("name") == "custom":
+        base = load_theme("violet")
+
+    accent = mix(colors["primary"], colors["surface_container_lowest"], 0.10)
+    ramp = night_ramp(accent)
+    return {
+        **ramp,
+        "accent": accent,
+        "warm": colors["tertiary"],
+        "extra": colors["secondary"],
+        "err": colors["error"],
+        "ok": base["ok"],
+        "warn": base["warn"],
+        "info": base["info"],
+    }
+
+
+def write_custom(tokens, label):
+    th = dict(tokens)
+    th["name"] = "custom"
+    th["label"] = label
+    order = ["name", "label", "accent", "bg", "surface", "elevated", "border",
+             "fg", "muted", "warm", "ok", "warn", "err", "info", "extra"]
+    body = "\n".join(f"{k}={th[k]}" for k in order if k in th)
+    write_atomic(THEMES / "custom.conf", "# nocturne · custom\n" + body + "\n")
+    return apply("custom")
+
+
+def image_theme(path, scheme="scheme-tonal-spot", with_wallpaper=True):
+    path = Path(path).expanduser().resolve()
+    if not path.exists():
+        die(f"нет файла {path}")
+    vars_ = matugen_tokens(path, image=True, scheme=scheme)
+    th = write_custom(vars_, f"Из обоев · {path.stem}")
+    if with_wallpaper:
+        set_wallpaper(path)
+    return th
+
+
+
+def accent_menu(m3=False):
+    items = [f"○  {n}   {h}" for n, h in ACCENTS]
+    picked = fuzzel(items, "Акцент ❯ ", "цвет акцента")
+    if not picked:
+        return
+    for n, h in ACCENTS:
+        if picked.endswith(h):
+            accent(h, m3=m3)
+            return
+
+
+def accent(hex_value=None, m3=False, scheme="scheme-tonal-spot"):
+    if not hex_value:
+        return accent_menu(m3)
+    if not HEX_RE.match(hex_value):
+        die("нужен hex вида 9999DD")
+    h = "#" + hex_value.lstrip("#").upper()
+
+    if m3:
+        vars_ = matugen_tokens(h, scheme=scheme)
+        th = write_custom(vars_, f"M3 · {h}")
+        subprocess.run(["notify-send", "-a", "Nocturne", "M3", h], capture_output=True)
+        print(f"акцент M3: {h} ({scheme}) → {th['accent']}")
+        return th
+
+    base = read_state().get("theme") or "violet"
+    if base == "custom":
+        base = "violet"
+    th = dict(load_theme(base))
+    th["name"] = "custom"
+    th["label"] = f"Custom {h}"
+    th["accent"] = h
+    lines = [f"{k}={v}" for k, v in th.items()]
+    write_atomic(THEMES / "custom.conf", "# nocturne · custom accent\n" + "\n".join(lines) + "\n")
+    apply("custom")
+    subprocess.run(["notify-send", "-a", "Nocturne", "Акцент", h], capture_output=True)
+    print(f"акцент: {h}")
+
+
+# ---------------------------------------------------------------- wallpaper ---
+IMG_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+
+
+def wallpaper(arg=None):
+    cur = read_state().get("wallpaper", "")
+    if arg in ("theme", "--theme"):
+        name = read_state().get("theme", "violet")
+        apply(name, with_wallpaper=True, force_wallpaper=True)
+        print("обои: под текущую тему")
+        return
+    if arg in (None, "menu"):
+        files = sorted(p for p in WALLPAPERS.glob("*") if p.suffix.lower() in IMG_EXT)
+        items, index = [], {}
+        items.append("◆  Обои под текущую тему")
+        items.append("◆  Градиент · Dusk")
+        items.append("◆  Градиент · Fog")
+        items.append("◆  Градиент · Veil")
+        items.append("◆  Градиент · Aurora")
+        items.append("◆  Градиент · Mesh")
+        items.append("◆  Градиент · Random (новый)")
+        items.append("◇  Обои + палитра из картинки")
+        for p in files:
+            mark = "●" if str(p.resolve()) == cur else "○"
+            line = f"{mark}  {p.name}"
+            items.append(line)
+            index[line] = p
+        picked = fuzzel(items, "Обои ❯ ", "выберите файл")
+        if not picked:
+            return
+        if picked.startswith("◆  Градиент · "):
+            v = picked.rsplit("·", 1)[-1].strip().lower().split()[0]
+            if v == "random":
+                import random as _r
+                write_state(gradient="random", grad_seed=_r.randint(1, 10**6))
+                apply(read_state().get("theme", "violet"),
+                      with_wallpaper=True, force_wallpaper=True)
+                print("градиент: random")
+                return
+            write_state(gradient=v)
+            apply(read_state().get("theme", "violet"),
+                  with_wallpaper=True, force_wallpaper=True)
+            print(f"градиент: {v}")
+            return
+        if picked.startswith("◆"):
+            name = read_state().get("theme", "violet")
+            apply(name, with_wallpaper=True, force_wallpaper=True)
+            print("обои: под текущую тему")
+            return
+        if picked.startswith("◇"):
+            lines = [f"○  {p.name}" for p in files]
+            labels = {line: p for line, p in zip(lines, files)}
+            choice = fuzzel(lines, "Палитра ❯ ", "картинка-источник")
+            if choice:
+                th = image_theme(labels[choice])
+                print(f"тема из обоев: {th['label']}")
+            return
+        p = index[picked]
+        set_wallpaper(p)
+        print(f"обои: {p.name}")
+        if read_state().get("follow"):
+            image_theme(p, with_wallpaper=False)
+            print("палитра: пересобрана из обоев")
+        return
+    set_wallpaper(arg)
+    if read_state().get("follow"):
+        image_theme(arg, with_wallpaper=False)
+    print(f"обои: {arg}")
+
+
+# --------------------------------------------------------------------- main ---
+def main(argv):
+    if len(argv) < 2 or argv[1] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+
+    cmd = argv[1]
+    args = argv[2:]
+
+    if cmd == "apply":
+        if not args:
+            die("укажите тему")
+        th = apply(args[0])
+        print(f"тема: {th['label']} ({th['accent']})")
+    elif cmd == "next":
+        names = theme_names()
+        cur = read_state().get("theme")
+        i = names.index(cur) if cur in names else -1
+        th = apply(names[(i + 1) % len(names)])
+        subprocess.run(["notify-send", "-a", "Nocturne", "-t", "1800",
+                        "Тема", th.get("label", th["name"])], capture_output=True)
+        print(f"тема: {th.get('label', th['name'])}")
+    elif cmd == "menu":
+        menu()
+    elif cmd == "accent":
+        m3 = "--m3" in args
+        scheme = "scheme-tonal-spot"
+        for a in args:
+            if a.startswith("--scheme="):
+                scheme = a.split("=", 1)[1]
+        hexes = [a for a in args if not a.startswith("--")]
+        accent(hexes[0] if hexes else None, m3=m3, scheme=scheme)
+    elif cmd == "image":
+        if not args:
+            die("укажите путь к картинке")
+        th = image_theme(args[0])
+        print(f"тема из обоев: {th['label']} ({th['accent']})")
+    elif cmd == "follow":
+        want = (args[0] if args else "toggle").lower()
+        cur = bool(read_state().get("follow"))
+        new = (not cur) if want == "toggle" else want in ("on", "1", "true", "yes")
+        write_state(follow=new)
+        subprocess.run(["notify-send", "-a", "Nocturne", "-t", "1800",
+                        "Обои → палитра", "вкл" if new else "выкл"],
+                       capture_output=True)
+        print("follow:", "on" if new else "off")
+    elif cmd == "gradient":
+        v = (args[0] if args else "fog").lower()
+        if v == "random":
+            import random as _r
+            write_state(gradient="random", grad_seed=_r.randint(1, 10**6))
+            apply(read_state().get("theme") or "violet",
+                  with_wallpaper=True, force_wallpaper=True)
+            subprocess.run(["notify-send", "-a", "Nocturne", "-t", "1500",
+                            "Обои", "случайный градиент"], capture_output=True)
+            print("градиент: random")
+            return 0
+        if v == "next":
+            cur = read_state().get("gradient", "dusk")
+            i = GRAD_VARIANTS.index(cur) if cur in GRAD_VARIANTS else 0
+            v = GRAD_VARIANTS[(i + 1) % len(GRAD_VARIANTS)]
+        if v not in GRAD_VARIANTS:
+            die("градиенты: " + " | ".join(GRAD_VARIANTS) + " | next")
+        write_state(gradient=v)
+        apply(read_state().get("theme") or "violet",
+              with_wallpaper=True, force_wallpaper=True)
+        print(f"градиент: {v}")
+    elif cmd == "startup-wallpaper":
+        startup_wallpaper()
+    elif cmd == "wallpaper":
+        wallpaper(args[0] if args else "menu")
+    elif cmd == "gen-wallpaper":
+        name = args[0] if args else (read_state().get("theme") or "violet")
+        th = load_theme(name)
+        p = gen_wallpaper(th, name)
+        print(p)
+    elif cmd == "reload":
+        apply(read_state().get("theme") or "violet")
+        print("перечитано")
+    elif cmd == "list":
+        cur = read_state().get("theme")
+        for n in theme_names():
+            th = load_theme(n)
+            print(f"{'*' if n == cur else ' '} {n:10} {th['accent']}  {th.get('label', '')}")
+    elif cmd == "current":
+        s = read_state()
+        print(s.get("theme", "?"), s.get("wallpaper", ""))
+    else:
+        die(f"неизвестная команда «{cmd}» (см. --help)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

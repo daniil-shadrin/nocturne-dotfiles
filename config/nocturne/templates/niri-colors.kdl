@@ -1,0 +1,31 @@
+    // >>> nocturne colors (managed by ~/.config/nocturne/bin/nocturne)
+    focus-ring {
+        off
+    }
+
+    // 2px frame: focused = accent, unfocused = border
+    border {
+        width 1
+        active-color "{{accent}}bf"
+        inactive-color "{{border}}b3"
+        urgent-color "{{err}}"
+    }
+
+    tab-indicator {
+        active-color "{{accent}}bf"
+        inactive-color "{{border_soft}}"
+        urgent-color "{{err}}"
+    }
+
+    insert-hint {
+        color "{{accent}}66"
+    }
+
+    shadow {
+        on
+        softness 24
+        spread 0
+        offset x=0 y=8
+        color "{{bg}}b8"
+    }
+    // <<< nocturne colors

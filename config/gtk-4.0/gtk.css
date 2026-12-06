@@ -1,0 +1,43 @@
+/* nocturne · libadwaita / GTK4 — generated from themes/plum.conf */
+
+@define-color window_bg_color        #1B1721;
+@define-color window_fg_color        #E2DDE8;
+@define-color view_bg_color          #131017;
+@define-color view_fg_color          #E2DDE8;
+
+@define-color headerbar_bg_color         #131017;
+@define-color headerbar_fg_color         #E2DDE8;
+@define-color headerbar_border_color     #322B3D;
+@define-color headerbar_backdrop_color   #131017;
+@define-color headerbar_shade_color      rgba(0, 0, 0, 0.36);
+@define-color headerbar_darker_shade_color rgba(0, 0, 0, 0.5);
+
+@define-color card_bg_color          #241F2C;
+@define-color card_fg_color          #E2DDE8;
+@define-color card_shade_color       rgba(0, 0, 0, 0.36);
+@define-color dialog_bg_color        #1B1721;
+@define-color dialog_fg_color        #E2DDE8;
+@define-color popover_bg_color       #241F2C;
+@define-color popover_fg_color       #E2DDE8;
+
+@define-color sidebar_bg_color         #1B1721;
+@define-color sidebar_fg_color         #E2DDE8;
+@define-color sidebar_backdrop_color   #1B1721;
+@define-color sidebar_shade_color      rgba(0, 0, 0, 0.36);
+@define-color secondary_sidebar_bg_color #1B1721;
+
+@define-color accent_bg_color        #A87EC2;
+@define-color accent_fg_color        #131017;
+@define-color accent_color           #A87EC2;
+@define-color destructive_bg_color   #C46878;
+@define-color destructive_fg_color   #131017;
+@define-color destructive_color      #C46878;
+@define-color success_color          #74A87E;
+@define-color warning_color          #CC9656;
+@define-color error_color            #C46878;
+
+@define-color borders                #322B3D;
+@define-color shade_color            rgba(0, 0, 0, 0.36);
+@define-color scrollbar_outline_color rgba(0, 0, 0, 0.9);
+
+@define-color text_view_bg           #131017;

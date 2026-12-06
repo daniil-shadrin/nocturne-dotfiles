@@ -1,0 +1,14 @@
+// nocturne · niri extras — generated from themes/{{name}}.conf
+// Main layout colours (border / focus ring / shadow / tab indicator) live in
+// config.kdl between the nocturne markers.
+
+overview {
+    backdrop-color "{{bg}}"
+}
+
+recent-windows {
+    highlight {
+        active-color "{{accent}}"
+        urgent-color "{{err}}"
+    }
+}

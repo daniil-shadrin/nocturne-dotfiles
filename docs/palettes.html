@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NOCTURNE — Five New Dark Palettes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --canvas: #0C0E17;
+      --surface-btn: #12141E;
+      --surface-btn-hover: #1B1D29;
+      --surface-panel: #151722;
+      --ink: #E2E4EA;
+      --muted: #808591;
+      --muted-label: #7B8290;
+      --muted-hex: #7D8491;
+      --value-ink: #CCD0DA;
+      --rule: #252734;
+      --rule-subtle: #232632;
+      --dot-color: rgba(38, 43, 56, 0.35);
+      --font-mono: 'JetBrains Mono', monospace;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background-color: var(--canvas);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background-color: var(--canvas);
+      background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+      background-size: 24px 24px;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Header */
+    header {
+      height: 50px;
+      border-bottom: 1px solid var(--rule-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: var(--canvas);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      font-weight: 400;
+      letter-spacing: -0.4px;
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .header-meta {
+      font-size: 11px;
+      letter-spacing: 0.4px;
+      color: var(--muted-label);
+      text-transform: uppercase;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 56px 0 44px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .hero-title {
+      font-family: var(--font-sans);
+      font-size: clamp(36px, 5vw, 56px);
+      font-weight: 300;
+      line-height: 1.08;
+      letter-spacing: -1.8px;
+      color: var(--ink);
+      margin-bottom: 20px;
+    }
+
+    .hero-desc {
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 300;
+      line-height: 1.5;
+      color: var(--muted);
+      max-width: 480px;
+      margin-bottom: 28px;
+    }
+
+    .hero-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 32px;
+      margin-bottom: 36px;
+    }
+
+    .meta-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .meta-label {
+      font-size: 11px;
+      letter-spacing: 0.4px;
+      color: var(--muted-label);
+      text-transform: uppercase;
+    }
+
+    .meta-value {
+      font-size: 11px;
+      letter-spacing: 0.4px;
+      color: var(--value-ink);
+      text-transform: uppercase;
+    }
+
+    .palette-bars {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .palette-bar-item {
+      height: 26px;
+      background-color: #1B1D29;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      font-size: 11px;
+      letter-spacing: 0.4px;
+      color: var(--ink);
+      text-decoration: none;
+      border: 1px solid var(--rule);
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .palette-bar-item:hover {
+      background-color: #232635;
+    }
+
+    .bar-dot {
+      width: 8px;
+      height: 8px;
+      margin-right: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Theme Section */
+    .theme-block {
+      padding: 48px 0;
+      border-bottom: 1px solid var(--rule);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 400ms ease, transform 400ms ease;
+    }
+
+    .theme-block.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .theme-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .theme-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .theme-index {
+      font-size: 11px;
+      letter-spacing: 0.4px;
+      color: var(--muted-label);
+      text-transform: uppercase;
+    }
+
+    .theme-name {
+      font-family: var(--font-sans);
+      font-size: 36px;
+      font-weight: 300;
+      line-height: 1.1;
+      letter-spacing: -1px;
+      color: var(--ink);
+    }
+
+    .theme-desc {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 300;
+      color: var(--muted);
+    }
+
+    .copy-btn {
+      background-color: var(--surface-btn);
+      color: var(--ink);
+      border: 1px solid var(--rule);
+      border-radius: 9px;
+      padding: 8px 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      cursor: pointer;
+      transition: background-color 150ms ease, transform 120ms ease;
+    }
+
+    .copy-btn:hover {
+      background-color: var(--surface-btn-hover);
+    }
+
+    .copy-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* 13-Swatch Strip */
+    .swatch-strip {
+      display: grid;
+      grid-template-columns: repeat(13, 1fr);
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .swatch-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .swatch-color {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      transition: transform 150ms ease;
+    }
+
+    .swatch-item:hover .swatch-color {
+      transform: translateY(-2px);
+    }
+
+    .swatch-token {
+      font-size: 10px;
+      color: var(--ink);
+      letter-spacing: 0.2px;
+    }
+
+    .swatch-hex {
+      font-size: 10px;
+      color: var(--muted-hex);
+      text-transform: uppercase;
+      transition: color 120ms ease;
+    }
+
+    .swatch-item:hover .swatch-hex {
+      color: var(--ink);
+    }
+
+    /* Miniature 26px Bar Preview on Gradient Strip */
+    .preview-strip {
+      padding: 20px 24px;
+      border: 1px solid var(--rule);
+      margin-bottom: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mini-bar {
+      width: 100%;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      border-radius: 4px;
+    }
+
+    .bar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      height: 100%;
+    }
+
+    .bar-workspaces {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 100%;
+    }
+
+    .ws-item {
+      position: relative;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      padding: 0 2px;
+    }
+
+    .ws-item.active::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background-color: currentColor;
+    }
+
+    .bar-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    /* Token Table */
+    .token-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--rule);
+      background-color: #0F111A;
+    }
+
+    .token-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      text-align: left;
+    }
+
+    .token-table th {
+      padding: 10px 14px;
+      font-weight: 400;
+      color: var(--muted-label);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .token-table td {
+      padding: 8px 14px;
+      border-bottom: 1px solid #1B1D29;
+      color: var(--value-ink);
+    }
+
+    .token-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .td-swatch {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      vertical-align: middle;
+      margin-right: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    /* Comparison Table at End */
+    .comparison-section {
+      padding: 56px 0 48px;
+    }
+
+    .section-heading {
+      font-family: var(--font-sans);
+      font-size: 24px;
+      font-weight: 300;
+      letter-spacing: -0.6px;
+      color: var(--ink);
+      margin-bottom: 24px;
+    }
+
+    .comparison-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      border: 1px solid var(--rule);
+      background-color: #0F111A;
+    }
+
+    .comp-col {
+      padding: 24px 20px;
+      border-right: 1px solid var(--rule);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .comp-col:last-child {
+      border-right: none;
+    }
+
+    .comp-hue {
+      font-size: 11px;
+      letter-spacing: 0.4px;
+      color: var(--muted-label);
+      text-transform: uppercase;
+    }
+
+    .comp-block {
+      width: 100%;
+      height: 96px;
+    }
+
+    .comp-hex {
+      font-size: 12px;
+      color: var(--ink);
+      text-transform: uppercase;
+    }
+
+    .comp-name {
+      font-size: 11px;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    /* Footer */
+    footer {
+      padding: 28px 0 40px;
+      border-top: 1px solid var(--rule);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      letter-spacing: 0.4px;
+      color: var(--muted-label);
+      text-transform: uppercase;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background-color: #1B1D29;
+      color: var(--ink);
+      border: 1px solid var(--rule);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 150ms ease, transform 150ms ease;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .swatch-strip {
+        grid-template-columns: repeat(7, 1fr);
+      }
+      .comparison-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .comp-col {
+        border-bottom: 1px solid var(--rule);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .swatch-strip {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .palette-bars {
+        flex-wrap: wrap;
+      }
+      .comparison-grid {
+        grid-template-columns: 1fr;
+      }
+      .comp-col {
+        border-right: none;
+      }
+      footer {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .theme-block {
+        opacity: 1;
+        transform: none;
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <a href="#" class="brand">
+        <span>NOCTURNE</span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#343845" stroke-width="1.25" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <line x1="7" y1="7" x2="17" y2="17" stroke="#b7c0cd" stroke-width="1"/>
+          <line x1="17" y1="7" x2="7" y2="17" stroke="#b7c0cd" stroke-width="1"/>
+          <circle cx="12" cy="3" r="1.3" fill="#b7c0cd" stroke="none"/>
+          <circle cx="12" cy="21" r="1.3" fill="#b7c0cd" stroke="none"/>
+          <circle cx="3" cy="12" r="1.3" fill="#b7c0cd" stroke="none"/>
+          <circle cx="21" cy="12" r="1.3" fill="#b7c0cd" stroke="none"/>
+        </svg>
+      </a>
+      <span class="header-meta">Palette Collection v2.0</span>
+    </header>
+
+    <section class="hero">
+      <h1 class="hero-title">New palettes<br>for NOCTURNE</h1>
+      <p class="hero-desc">Five new dark colour themes in the same quiet, low-saturation voice. Built for long sessions, readable contrast, and calm focus.</p>
+
+      <div class="hero-meta-row">
+        <div class="meta-col">
+          <span class="meta-label">Version</span>
+          <span class="meta-value">2.0.0 (5 Palettes)</span>
+        </div>
+        <div class="meta-col">
+          <span class="meta-label">Tokens</span>
+          <span class="meta-value">13 Per Theme</span>
+        </div>
+        <div class="meta-col">
+          <span class="meta-label">Contrast</span>
+          <span class="meta-value">&ge; 7:1 FG / &ge; 4.5:1 Accent</span>
+        </div>
+      </div>
+
+      <div class="palette-bars">
+        <a href="#ember" class="palette-bar-item"><span class="bar-dot" style="background:#D6A155;"></span>Ember</a>
+        <a href="#fjord" class="palette-bar-item"><span class="bar-dot" style="background:#58B2C2;"></span>Fjord</a>
+        <a href="#sage" class="palette-bar-item"><span class="bar-dot" style="background:#84B593;"></span>Sage</a>
+        <a href="#plum" class="palette-bar-item"><span class="bar-dot" style="background:#A87EC2;"></span>Plum</a>
+        <a href="#clay" class="palette-bar-item"><span class="bar-dot" style="background:#C4816D;"></span>Clay</a>
+      </div>
+    </section>
+
+    <main id="themes-container"></main>
+
+    <section class="comparison-section">
+      <h2 class="section-heading">Accent Comparison</h2>
+      <div class="comparison-grid" id="comparison-grid"></div>
+    </section>
+
+    <footer>
+      <span>&copy; 2026 NOCTURNE. ALL RIGHTS RESERVED.</span>
+      <span>13 TOKENS &middot; 5 DARK THEMES</span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast">Copied to clipboard</div>
+
+  <script>
+    const themes = [
+      {
+        id: 'ember',
+        code: '01 / EM',
+        name: 'Ember',
+        hueLabel: 'Warm Amber',
+        desc: 'Теплое янтарное свечение тлеющих углей в ночной тишине.',
+        tokens: {
+          bg: '#131110',
+          surface: '#1B1816',
+          elevated: '#24201D',
+          border: '#322C28',
+          fg: '#E4DFDA',
+          muted: '#9E968F',
+          accent: '#D6A155',
+          warm: '#C87D55',
+          ok: '#7EAA74',
+          warn: '#D09A52',
+          err: '#C4686E',
+          info: '#7BA2B0',
+          extra: '#A88B72'
+        }
+      },
+      {
+        id: 'fjord',
+        code: '02 / FJ',
+        name: 'Fjord',
+        hueLabel: 'Teal',
+        desc: 'Холодная глубина северного фьорда под пасмурным небом.',
+        tokens: {
+          bg: '#0F1418',
+          surface: '#161D22',
+          elevated: '#1E272E',
+          border: '#2B3741',
+          fg: '#DCE4EA',
+          muted: '#8E9BA5',
+          accent: '#58B2C2',
+          warm: '#68A89A',
+          ok: '#6CA876',
+          warn: '#CE9852',
+          err: '#C26872',
+          info: '#6898C2',
+          extra: '#7A8E9E'
+        }
+      },
+      {
+        id: 'sage',
+        code: '03 / SG',
+        name: 'Sage',
+        hueLabel: 'Sage',
+        desc: 'Спокойный оттенок лесного шалфея и утреннего тумана.',
+        tokens: {
+          bg: '#101512',
+          surface: '#171E1A',
+          elevated: '#1F2823',
+          border: '#2C3831',
+          fg: '#DDE5E0',
+          muted: '#8F9D95',
+          accent: '#84B593',
+          warm: '#A3B584',
+          ok: '#74AD7E',
+          warn: '#CC9654',
+          err: '#C26B72',
+          info: '#6E9CB0',
+          extra: '#83998C'
+        }
+      },
+      {
+        id: 'plum',
+        code: '04 / PL',
+        name: 'Plum',
+        hueLabel: 'Plum',
+        desc: 'Приглушенная слива и глубокие сумерки без лишней яркости.',
+        tokens: {
+          bg: '#131017',
+          surface: '#1B1721',
+          elevated: '#241F2C',
+          border: '#322B3D',
+          fg: '#E2DDE8',
+          muted: '#9A91A6',
+          accent: '#A87EC2',
+          warm: '#C27EA8',
+          ok: '#74A87E',
+          warn: '#CC9656',
+          err: '#C46878',
+          info: '#7696BE',
+          extra: '#9082A3'
+        }
+      },
+      {
+        id: 'clay',
+        code: '05 / CL',
+        name: 'Clay',
+        hueLabel: 'Clay',
+        desc: 'Терракотовая глина и сухой камень в вечернем свете.',
+        tokens: {
+          bg: '#151110',
+          surface: '#1E1816',
+          elevated: '#28201E',
+          border: '#372D2A',
+          fg: '#E6DFDC',
+          muted: '#A19590',
+          accent: '#C4816D',
+          warm: '#C49A6D',
+          ok: '#78A87A',
+          warn: '#CE9450',
+          err: '#C66568',
+          info: '#7498AC',
+          extra: '#A38880'
+        }
+      }
+    ];
+
+    const tokenOrder = ['bg', 'surface', 'elevated', 'border', 'fg', 'muted', 'accent', 'warm', 'ok', 'warn', 'err', 'info', 'extra'];
+
+    const container = document.getElementById('themes-container');
+    const compGrid = document.getElementById('comparison-grid');
+    const toast = document.getElementById('toast');
+    let toastTimer;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+    }
+
+    function copyText(text, label) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(`Copied ${label}: ${text}`));
+      } else {
+        showToast(`Selected ${label}: ${text}`);
+      }
+    }
+
+    themes.forEach((theme) => {
+      const t = theme.tokens;
+      const section = document.createElement('section');
+      section.className = 'theme-block';
+      section.id = theme.id;
+
+      const swatchesHtml = tokenOrder.map(key => `
+        <div class="swatch-item" onclick="copyText('${t[key]}', '${theme.name} ${key}')">
+          <div class="swatch-color" style="background-color: ${t[key]};"></div>
+          <span class="swatch-token">${key}</span>
+          <span class="swatch-hex">${t[key]}</span>
+        </div>
+      `).join('');
+
+      const tableRowsHtml = tokenOrder.map(key => `
+        <tr>
+          <td>${key}</td>
+          <td><span class="td-swatch" style="background-color: ${t[key]};"></span>${t[key]}</td>
+        </tr>
+      `).join('');
+
+      section.innerHTML = `
+        <div class="theme-header">
+          <div class="theme-title-group">
+            <span class="theme-index">${theme.code} &middot; ${theme.hueLabel}</span>
+            <h2 class="theme-name">${theme.name}</h2>
+            <p class="theme-desc">${theme.desc}</p>
+          </div>
+          <button class="copy-btn" type="button" onclick="copyText('${theme.name.toLowerCase()}', 'palette name')">Copy palette name</button>
+        </div>
+
+        <div class="swatch-strip">${swatchesHtml}</div>
+
+        <div class="preview-strip" style="background: linear-gradient(135deg, ${t.bg} 0%, ${t.elevated} 55%, ${t.surface} 100%); border-color: ${t.border};">
+          <div class="mini-bar" style="background-color: ${t.surface}; color: ${t.fg}; border: 1px solid ${t.border};">
+            <div class="bar-left">
+              <div class="bar-workspaces">
+                <span class="ws-item active" style="color: ${t.accent};">1</span>
+                <span class="ws-item" style="color: ${t.muted};">2</span>
+                <span class="ws-item" style="color: ${t.muted};">3</span>
+              </div>
+            </div>
+            <div class="bar-right">
+              <span style="color: ${t.fg};">07.12 00:04</span>
+              <span style="color: ${t.ok};">+ 36 %</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="token-table-wrap">
+          <table class="token-table">
+            <thead>
+              <tr>
+                <th>Token</th>
+                <th>Hex</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tableRowsHtml}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      container.appendChild(section);
+
+      const compCol = document.createElement('div');
+      compCol.className = 'comp-col';
+      compCol.innerHTML = `
+        <span class="comp-hue">${theme.hueLabel}</span>
+        <div class="comp-block" style="background-color: ${t.accent};"></div>
+        <span class="comp-hex">${t.accent}</span>
+        <span class="comp-name">${theme.name}</span>
+      `;
+      compGrid.appendChild(compCol);
+    });
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08 });
+
+    document.querySelectorAll('.theme-block').forEach(el => observer.observe(el));
+  </script>
+</body>
+</html>

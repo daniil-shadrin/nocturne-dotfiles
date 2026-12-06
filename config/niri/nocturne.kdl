@@ -1,0 +1,14 @@
+// nocturne · niri extras — generated from themes/plum.conf
+// Main layout colours (border / focus ring / shadow / tab indicator) live in
+// config.kdl between the nocturne markers.
+
+overview {
+    backdrop-color "#131017"
+}
+
+recent-windows {
+    highlight {
+        active-color "#A87EC2"
+        urgent-color "#C46878"
+    }
+}

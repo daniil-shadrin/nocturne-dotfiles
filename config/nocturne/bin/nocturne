@@ -245,79 +245,15 @@ def palette_sig(theme):
     return hashlib.sha1((f"v{GEN_VERSION}|" + "|".join(theme.get(k, "") for k in keys)).encode()).hexdigest()[:16]
 
 
-GRAD_VARIANTS = ["dusk", "fog", "veil", "aurora", "mesh"]
-GEN_VERSION = "9"   # менять при правках геометрии/цветов обоев
-
-
-def grad_stops(theme, variant):
-    """Точки градиента из палитры темы (dusk / fog / veil)."""
-    bg, accent, warm = theme["bg"], theme["accent"], theme["warm"]
-    if variant == "dusk":
-        return [(0.0, mix(bg, accent, 0.22)), (0.50, mix(bg, accent, 0.075)),
-                (0.80, mix(bg, warm, 0.035)), (1.0, bg)]
-    if variant == "aurora":
-        return [(0.0, mix(bg, accent, 0.24)),
-                (0.33, mix(bg, theme["extra"], 0.20)),
-                (0.62, mix(bg, theme["info"], 0.16)),
-                (0.86, mix(bg, warm, 0.11)),
-                (1.0, bg)]
-    if variant == "veil":
-        return [(0.0, mix(bg, accent, 0.145)), (0.28, mix(bg, accent, 0.05)),
-                (0.55, bg), (1.0, bg)]
-    return [(0.0, mix(bg, accent, 0.075)), (0.55, mix(bg, accent, 0.045)),
-            (1.0, mix(bg, "#000000", 0.14))]
-
-
-def gradient_spec(theme, variant, seed=0):
-    """(kind, angle, center, stops) для линейного/радиального градиента."""
-    import random as _r
-    bg = theme["bg"]
-    if variant == "fog":
-        return ("radial", 0, (0.5, 0.45), grad_stops(theme, "fog"))
-    if variant == "aurora":
-        return ("linear", 135, None, grad_stops(theme, "aurora"))
-    if variant == "veil":
-        return ("linear", 180, None, grad_stops(theme, "veil"))
-    if variant == "dusk":
-        return ("linear", 135, None, grad_stops(theme, "dusk"))
-    # random: угол, тип, позиции и цвета из палитры
-    rnd = _r.Random(seed)
-    colors = ["accent", "extra", "info", "warm", "ok"]
-    rnd.shuffle(colors)
-    angle = rnd.choice([0, 20, 30, 45, 60, 90, 120, 135, 150, 210, 240, 300, 315])
-
-    # радиал — только как тихая засветка из угла, без колец
-    if rnd.random() < 0.15:
-        cx = rnd.choice([0.06, 0.14, 0.86, 0.94])
-        cy = rnd.choice([0.06, 0.14, 0.86, 0.94])
-        amt = rnd.uniform(0.16, 0.24)
-        stops = [(0.0, mix(bg, theme[colors[0]], amt)), (1.0, bg)]
-        return ("radial", 0, (cx, cy), stops)
-
-    n = rnd.randint(3, 4)
-    stops = []
-    pos = 0.0
-    for c in colors[:n]:
-        amt = rnd.uniform(0.13, 0.24)
-        stops.append((pos, mix(bg, theme[c], amt)))
-        pos += rnd.uniform(0.22, 0.32)
-        if pos > 0.82:
-            break
-    stops.append((1.0, bg))
-    return ("linear", angle, None, stops)
+GEN_VERSION = "11"   # менять при правках обоев
 
 
 def gen_wallpaper(theme, name=None):
-    variant = None
-    seed = 0
-    if theme.get("style") == "grad" and not name:
-        variant = read_state().get("gradient") or theme.get("gradient") or "fog"
-        seed = int(read_state().get("grad_seed", 0)) if variant == "random" else 0
-        name = f"{theme['name']}-{variant}"
+    """Минималистичное полотно: ровный фон, мягкий спад и виньетка."""
     name = name or theme["name"]
     path = wallpaper_path(name)
     sig_file = path.with_suffix(".sig")
-    sig = palette_sig(theme) + (f"|{variant}|{seed}" if variant else "")
+    sig = palette_sig(theme)
     if path.exists() and sig_file.exists() and sig_file.read_text().strip() == sig:
         return path
 
@@ -326,100 +262,18 @@ def gen_wallpaper(theme, name=None):
 
     W, H = 1920, 1200
     bg = np.array(hex2rgb(theme["bg"]), dtype=np.float32)
-    accent = np.array(hex2rgb(theme["accent"]), dtype=np.float32)
-    warm = np.array(hex2rgb(theme["warm"]), dtype=np.float32)
-    theme_extra = np.array(hex2rgb(theme.get("extra", theme["info"])), dtype=np.float32)
-
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    # мягкий вертикальный градиент
-    t = (yy / H)[..., None]
-    img = bg * (1.18 - 0.34 * t)
 
-    def lum(color):
-        r, g, b = color
-        return (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
-
-    # светлый акцент (M3 primary часто почти белый) иначе выжигает обои
-    k_a = min(1.0, 0.42 / max(lum(accent), 0.25))
-    k_w = min(1.0, 0.45 / max(lum(warm), 0.25))
-
-    def glow(cx, cy, sx, sy, color, amp):
-        g = np.exp(-(((xx - cx * W) / (sx * W)) ** 2 + ((yy - cy * H) / (sy * H)) ** 2))
-        return (g[..., None] * color * amp)
+    img = bg * (1.24 - 0.30 * (yy / H)[..., None])
 
     r = np.sqrt(((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2)
-    rng = np.random.default_rng(7)
+    img *= np.clip(1.0 - 0.06 * r ** 2, 0.82, 1.0)[..., None]
 
-    if theme.get("style") == "grad":
-        variant = (read_state().get("gradient")
-                   or theme.get("gradient") or "fog")
-        if variant == "mesh":
-            img = bg * (1.06 - 0.13 * t)
-            img += glow(0.20, 0.22, 0.78, 0.72, accent, 0.14)
-            img += glow(0.80, 0.28, 0.72, 0.66, theme_extra, 0.11)
-            img += glow(0.58, 0.86, 0.82, 0.72, warm, 0.10)
-            img *= np.clip(1.02 - 0.10 * r ** 2, 0.75, 1.0)[..., None]
-            img += rng.normal(0, 0.75, (H, W, 1))
-            out = np.clip(img, 0, 255).astype(np.uint8)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            Image.fromarray(out).save(path, quality=92, subsampling=2)
-            sig_file.write_text(sig)
-            return path
-        kind, angle, center, stops = gradient_spec(theme, variant, seed)
-        if kind == "radial":
-            cx, cy = center
-            d = np.sqrt(((xx - cx * W) / (0.72 * W)) ** 2
-                        + ((yy - cy * H) / (0.72 * H)) ** 2)
-            t_stop = np.clip(d, 0, 1)
-        else:
-            a = np.radians(angle)
-            dx, dy = np.sin(a), -np.cos(a)
-            proj = (xx - W / 2) * dx + (yy - H / 2) * dy
-            lo, hi = proj.min(), proj.max()
-            t_stop = (proj - lo) / (hi - lo)
-        img = np.zeros((H, W, 3), dtype=np.float32)
-        for i in range(len(stops) - 1):
-            p0, c0 = stops[i]
-            p1, c1 = stops[i + 1]
-            c0 = np.array(hex2rgb(c0), dtype=np.float32)
-            c1 = np.array(hex2rgb(c1), dtype=np.float32)
-            m = (t_stop >= p0) & (t_stop <= p1) if i < len(stops) - 2 else (t_stop >= p0)
-            k = np.clip((t_stop - p0) / max(p1 - p0, 1e-6), 0, 1)[..., None]
-            img[m] = (c0 + (c1 - c0) * k)[m]
-        # лёгкий дизер, чтобы градиент не полосился на 8 битах
-        img += rng.normal(0, 0.75, (H, W, 1))
+    rng = np.random.default_rng(int(hashlib.sha1(sig.encode()).hexdigest()[:8], 16))
+    img += rng.normal(0, 0.7, (H, W, 1))
 
-    elif theme.get("style") == "quiet":
-        # тихий вариант: почти ровное полотно, без свечения и волн
-        img = bg * (1.32 - 0.26 * t)
-        img += glow(0.30, 0.20, 0.60, 0.55, accent, 0.060)
-        img += glow(0.88, 0.96, 0.42, 0.36, warm, 0.030)
-        img *= np.clip(1.02 - 0.12 * r ** 2, 0.72, 1.0)[..., None]
-        img += rng.normal(0, 1.2, (H, W, 1))
-    else:
-        img += glow(0.30, 0.28, 0.32, 0.30, accent, 0.44 * k_a)
-        img += glow(0.18, 0.12, 0.16, 0.15, accent, 0.28 * k_a)
-        img += glow(0.86, 0.94, 0.30, 0.26, warm, 0.18 * k_w)
-
-        # линия горизонта + вода
-        horizon = int(H * 0.62)
-        band = np.exp(-(((yy - horizon) / (H * 0.03)) ** 2))[..., None]
-        img += band * accent * 0.05
-
-        depth = np.clip((yy - horizon) / (H - horizon), 0, 1)
-        waves = (np.sin(xx / 260.0 + yy / 700.0) * 0.6
-                 + np.sin(xx / 97.0 - yy / 400.0) * 0.4)
-        ripple = np.clip(waves, 0, 1) * (depth ** 0.6) * (1 - depth * 0.55)
-        img += (ripple[..., None] * accent * 0.08)
-
-        # виньетка
-        img *= np.clip(1.05 - 0.42 * r ** 2, 0.38, 1.0)[..., None]
-        img += rng.normal(0, 1.7, (H, W, 1))
-
-    out = np.clip(img, 0, 255).astype(np.uint8)
     path.parent.mkdir(parents=True, exist_ok=True)
-    # JPEG вместо PNG: 2.0 s → 0.03 s на запись, при том же виде
-    Image.fromarray(out).save(path, quality=92, subsampling=2)
+    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(path, quality=94, subsampling=2)
     sig_file.write_text(sig)
     return path
 
@@ -601,14 +455,6 @@ def menu():
         line = f"{mark}  {label}   {th['accent']}"
         items.append(line)
         index[line] = ("theme", n)
-    for line, action in [
-        ("◆  Палитра из обоев…", ("image", None)),
-        ("◇  Свой акцент…", ("accent", None)),
-        ("◇  M3-палитра из акцента…", ("m3", None)),
-    ]:
-        items.append(line)
-        index[line] = action
-
     picked = fuzzel(items, "Тема ❯ ", "выберите тему")
     if not picked:
         return
@@ -618,17 +464,6 @@ def menu():
         print(f"тема: {picked}")
     elif kind == "accent":
         accent_menu()
-    elif kind == "m3":
-        accent_menu(m3=True)
-    elif kind == "image":
-        files = sorted(p for p in WALLPAPERS.glob("*") if p.suffix.lower() in IMG_EXT)
-        lines = [f"○  {p.name}" for p in files]
-        labels = {line: p for line, p in zip(lines, files)}
-        choice = fuzzel(lines, "Палитра ❯ ", "картинка-источник")
-        if choice:
-            th = image_theme(labels[choice])
-            print(f"тема из обоев: {th['label']}")
-
 
 ACCENTS = [
     ("Violet", "#9999DD"),
@@ -789,72 +624,6 @@ def accent(hex_value=None, m3=False, scheme="scheme-tonal-spot"):
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 
 
-def wallpaper(arg=None):
-    cur = read_state().get("wallpaper", "")
-    if arg in ("theme", "--theme"):
-        name = read_state().get("theme", "violet")
-        apply(name, with_wallpaper=True, force_wallpaper=True)
-        print("обои: под текущую тему")
-        return
-    if arg in (None, "menu"):
-        files = sorted(p for p in WALLPAPERS.glob("*") if p.suffix.lower() in IMG_EXT)
-        items, index = [], {}
-        items.append("◆  Обои под текущую тему")
-        items.append("◆  Градиент · Dusk")
-        items.append("◆  Градиент · Fog")
-        items.append("◆  Градиент · Veil")
-        items.append("◆  Градиент · Aurora")
-        items.append("◆  Градиент · Mesh")
-        items.append("◆  Градиент · Random (новый)")
-        items.append("◇  Обои + палитра из картинки")
-        for p in files:
-            mark = "●" if str(p.resolve()) == cur else "○"
-            line = f"{mark}  {p.name}"
-            items.append(line)
-            index[line] = p
-        picked = fuzzel(items, "Обои ❯ ", "выберите файл")
-        if not picked:
-            return
-        if picked.startswith("◆  Градиент · "):
-            v = picked.rsplit("·", 1)[-1].strip().lower().split()[0]
-            if v == "random":
-                import random as _r
-                write_state(gradient="random", grad_seed=_r.randint(1, 10**6))
-                apply(read_state().get("theme", "violet"),
-                      with_wallpaper=True, force_wallpaper=True)
-                print("градиент: random")
-                return
-            write_state(gradient=v)
-            apply(read_state().get("theme", "violet"),
-                  with_wallpaper=True, force_wallpaper=True)
-            print(f"градиент: {v}")
-            return
-        if picked.startswith("◆"):
-            name = read_state().get("theme", "violet")
-            apply(name, with_wallpaper=True, force_wallpaper=True)
-            print("обои: под текущую тему")
-            return
-        if picked.startswith("◇"):
-            lines = [f"○  {p.name}" for p in files]
-            labels = {line: p for line, p in zip(lines, files)}
-            choice = fuzzel(lines, "Палитра ❯ ", "картинка-источник")
-            if choice:
-                th = image_theme(labels[choice])
-                print(f"тема из обоев: {th['label']}")
-            return
-        p = index[picked]
-        set_wallpaper(p)
-        print(f"обои: {p.name}")
-        if read_state().get("follow"):
-            image_theme(p, with_wallpaper=False)
-            print("палитра: пересобрана из обоев")
-        return
-    set_wallpaper(arg)
-    if read_state().get("follow"):
-        image_theme(arg, with_wallpaper=False)
-    print(f"обои: {arg}")
-
-
 # --------------------------------------------------------------------- main ---
 def main(argv):
     if len(argv) < 2 or argv[1] in ("-h", "--help", "help"):
@@ -892,40 +661,8 @@ def main(argv):
             die("укажите путь к картинке")
         th = image_theme(args[0])
         print(f"тема из обоев: {th['label']} ({th['accent']})")
-    elif cmd == "follow":
-        want = (args[0] if args else "toggle").lower()
-        cur = bool(read_state().get("follow"))
-        new = (not cur) if want == "toggle" else want in ("on", "1", "true", "yes")
-        write_state(follow=new)
-        subprocess.run(["notify-send", "-a", "Nocturne", "-t", "1800",
-                        "Обои → палитра", "вкл" if new else "выкл"],
-                       capture_output=True)
-        print("follow:", "on" if new else "off")
-    elif cmd == "gradient":
-        v = (args[0] if args else "fog").lower()
-        if v == "random":
-            import random as _r
-            write_state(gradient="random", grad_seed=_r.randint(1, 10**6))
-            apply(read_state().get("theme") or "violet",
-                  with_wallpaper=True, force_wallpaper=True)
-            subprocess.run(["notify-send", "-a", "Nocturne", "-t", "1500",
-                            "Обои", "случайный градиент"], capture_output=True)
-            print("градиент: random")
-            return 0
-        if v == "next":
-            cur = read_state().get("gradient", "dusk")
-            i = GRAD_VARIANTS.index(cur) if cur in GRAD_VARIANTS else 0
-            v = GRAD_VARIANTS[(i + 1) % len(GRAD_VARIANTS)]
-        if v not in GRAD_VARIANTS:
-            die("градиенты: " + " | ".join(GRAD_VARIANTS) + " | next")
-        write_state(gradient=v)
-        apply(read_state().get("theme") or "violet",
-              with_wallpaper=True, force_wallpaper=True)
-        print(f"градиент: {v}")
     elif cmd == "startup-wallpaper":
         startup_wallpaper()
-    elif cmd == "wallpaper":
-        wallpaper(args[0] if args else "menu")
     elif cmd == "gen-wallpaper":
         name = args[0] if args else (read_state().get("theme") or "violet")
         th = load_theme(name)

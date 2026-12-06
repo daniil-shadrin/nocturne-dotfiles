@@ -99,9 +99,8 @@
     "custom/theme": {
         "format": "●",
         "tooltip": true,
-        "tooltip-format": "Тема · ЛКМ выбрать, ПКМ обои",
-        "on-click": "__HOME__/.config/nocturne/bin/nocturne menu",
-        "on-click-right": "__HOME__/.config/nocturne/bin/nocturne wallpaper menu"
+        "tooltip-format": "Тема · ЛКМ выбрать",
+        "on-click": "__HOME__/.config/nocturne/bin/nocturne menu"
     },
 
     "tray": {

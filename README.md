@@ -1,8 +1,8 @@
 # nocturne
 
 Тихая тёмная тема для Arch Linux + niri: один движок красит waybar, niri, alacritty,
-fuzzel, mako, helix, GTK и Obsidian из одной палитры. Семь тем, градиентные обои,
-плавная смена через awww.
+fuzzel, mako, helix, GTK и Obsidian из одной палитры. Семь тем, минималистичные
+обои под цвет темы, плавная смена через awww.
 
 ![nocturne](screenshots/screenshot.png)
 
@@ -11,8 +11,8 @@ fuzzel, mako, helix, GTK и Obsidian из одной палитры. Семь т
 - **7 палитр**: violet (по умолчанию), ember, fjord, sage, plum, clay, stone.
 - **Один движок**: `nocturne apply <тема>` пересобирает все конфиги за ~0.2 с;
   waybar, niri, alacritty и mako подхватывают на лету.
-- **Обои-градиенты**: `aurora` (многоцветный), `mesh`, `dusk`, `fog`, `veil` и
-  `random` — случайный угол, цвета и позиции; плавная смена (awww, fade 0.6 с).
+- **Обои**: одно ровное полотно на тему (`bg` + мягкий спад и виньетка), без пятен
+  и переливов; смена через awww с фейдом 0.6 с.
 - **matugen**: палитра Material-3 из любого акцента или картинки.
 - **Obsidian**: сниппет генерируется во все хранилища и включается сам.
 - **Экономия**: бар 26 px, нет CPU/RAM-опросов, ни одного демона кроме awww.
@@ -59,10 +59,6 @@ cd nocturne-dotfiles
 | `Mod+Shift+T` | меню тем |
 | `Mod+Shift+Y` | следующая тема |
 | `Mod+Shift+A` | свой акцент |
-| `Mod+Shift+W` | меню обоев |
-| `Mod+Shift+G` | следующий градиент |
-| `Mod+Shift+N` | новый случайный градиент |
-| `Mod+Shift+B` | палитра из обоев вкл/выкл |
 | `Mod+Shift+Slash` | шпаргалка |
 
 ## Структура
@@ -94,9 +90,6 @@ docs/          дизайн-страницы (Juice)
 nocturne menu · next · apply <тема>
 nocturne accent 9999DD [--m3]
 nocturne image ~/Pictures/w.jpg
-nocturne gradient aurora|mesh|dusk|fog|veil|random|next
-nocturne wallpaper menu|theme
-nocturne follow on|off
 ```
 
 ## Лицензия

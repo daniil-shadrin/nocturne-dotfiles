@@ -168,19 +168,19 @@ layout {
     // 2px frame: focused = accent, unfocused = border
     border {
         width 1
-        active-color "#A87EC2bf"
-        inactive-color "#322B3Db3"
-        urgent-color "#C46878"
+        active-color "#9999DDbf"
+        inactive-color "#272B3Eb3"
+        urgent-color "#F2869B"
     }
 
     tab-indicator {
-        active-color "#A87EC2bf"
-        inactive-color "#2A2434"
-        urgent-color "#C46878"
+        active-color "#9999DDbf"
+        inactive-color "#202434"
+        urgent-color "#F2869B"
     }
 
     insert-hint {
-        color "#A87EC266"
+        color "#9999DD66"
     }
 
     shadow {
@@ -188,9 +188,26 @@ layout {
         softness 24
         spread 0
         offset x=0 y=8
-        color "#131017b8"
+        color "#0C0E17b8"
     }
     // <<< nocturne colors
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -484,12 +501,8 @@ binds {
     Mod+T hotkey-overlay-title="Open a Terminal: alacritty" { spawn "alacritty"; }
     Mod+D hotkey-overlay-title="Run an Application: fuzzel" { spawn "fuzzel"; }
     Mod+Shift+T hotkey-overlay-title="Тема: nocturne" { spawn "__HOME__/.config/nocturne/bin/nocturne" "menu"; }
-    Mod+Shift+W hotkey-overlay-title="Обои: выбор" { spawn "__HOME__/.config/nocturne/bin/nocturne" "wallpaper" "menu"; }
     Mod+Shift+Y hotkey-overlay-title="Тема: следующая" { spawn "__HOME__/.config/nocturne/bin/nocturne" "next"; }
-    Mod+Shift+G hotkey-overlay-title="Обои: следующий градиент" { spawn "__HOME__/.config/nocturne/bin/nocturne" "gradient" "next"; }
-    Mod+Shift+N hotkey-overlay-title="Обои: случайный градиент" { spawn "__HOME__/.config/nocturne/bin/nocturne" "gradient" "random"; }
     Mod+Shift+A hotkey-overlay-title="Тема: свой акцент" { spawn "__HOME__/.config/nocturne/bin/nocturne" "accent"; }
-    Mod+Shift+B hotkey-overlay-title="Палитра из обоев: вкл/выкл" { spawn "__HOME__/.config/nocturne/bin/nocturne" "follow"; }
     Super+Alt+L hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
 
     // Use spawn-sh to run a shell command. Do this if you need pipes, multiple commands, etc.

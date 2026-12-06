@@ -67,8 +67,7 @@ cat <<EOF
 Готово.
 
   дальше:  перелогиниться в niri (Mod+Shift+E)
-  темы:    Mod+Shift+T / Mod+Shift+Y
-  обои:    Mod+Shift+W / Mod+Shift+G / Mod+Shift+N
+  темы:    Mod+Shift+T / Mod+Shift+Y / Mod+Shift+A
   откат:   cp -a "$BACKUP/." "$DEST/"
 
 EOF

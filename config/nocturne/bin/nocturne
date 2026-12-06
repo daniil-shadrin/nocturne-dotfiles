@@ -241,7 +241,7 @@ def wallpaper_path(theme_name):
 
 
 def palette_sig(theme):
-    keys = ("accent", "bg", "surface", "elevated", "border", "warm", "style", "gradient")
+    keys = ("accent", "bg", "surface", "elevated", "border", "warm")
     return hashlib.sha1((f"v{GEN_VERSION}|" + "|".join(theme.get(k, "") for k in keys)).encode()).hexdigest()[:16]
 
 

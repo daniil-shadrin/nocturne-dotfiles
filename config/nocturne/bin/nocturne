@@ -455,7 +455,7 @@ def menu():
         line = f"{mark}  {label}   {th['accent']}"
         items.append(line)
         index[line] = ("theme", n)
-    picked = fuzzel(items, "Тема › ", "выберите тему")
+    picked = fuzzel(items, "Тема ❯ ", "выберите тему")
     if not picked:
         return
     kind, arg = index.get(picked, ("theme", None))

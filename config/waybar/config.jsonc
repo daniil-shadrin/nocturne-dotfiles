@@ -4,7 +4,7 @@
 {
     "layer": "top",
     "position": "top",
-    "height": 26,
+    "height": 27,
     "margin-top": 8,
     "margin-left": 10,
     "margin-right": 10,
@@ -34,7 +34,7 @@
     },
 
     "clock": {
-        "interval": 20,
+        "interval": 60,
         "format": "{:%d.%m  %H:%M}",
         "format-alt": "{:%H:%M · %a %d %b}",
         "tooltip-format": "<tt><small>{calendar}</small></tt>",
@@ -64,7 +64,7 @@
     },
 
     "network": {
-        "interval": 15,
+        "interval": 30,
         "format-wifi": "󰤨",
         "format-ethernet": "󰈀",
         "format-linked": "󰈀",

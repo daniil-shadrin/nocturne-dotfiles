@@ -206,7 +206,7 @@ def die(msg, code=1):
 # ------------------------------------------------------------------ niri -----
 def render_niri(theme):
     block = (TEMPLATES / "niri-colors.kdl").read_text()
-    block = render(block, theme).rstrip("\n") + "\n"
+    block = render(block, theme).rstrip("\n")
 
     src = NIRI_CONFIG.read_text()
     if NIRI_START not in src or NIRI_END not in src:
@@ -218,6 +218,8 @@ def render_niri(theme):
     head = head.rstrip(" \t")
     if not head.endswith("\n"):
         head += "\n"
+    # ровно одна пустая строка после маркера, без накопления
+    tail = "\n\n" + tail.lstrip("\n")
     new = head + block + tail
     if new == src:
         return False
@@ -335,7 +337,14 @@ def set_wallpaper(path, source="user"):
     path = Path(path).expanduser().resolve()
     if not path.exists():
         die(f"нет файла {path}")
-    if current_swaybg_image() == str(path):
+    daemon = wallpaper_daemon()
+    running = bool(daemon) and subprocess.run(
+        ["pgrep", "-x", f"{daemon}-daemon"], capture_output=True).returncode == 0
+    # уже на экране: не гоняем лишний fade (reload, повторный apply)
+    if daemon and running and read_state().get("wallpaper") == str(path):
+        write_state(wallpaper_source=source)
+        return
+    if not running and current_swaybg_image() == str(path):
         write_state(wallpaper=str(path), wallpaper_source=source)
         return
 
@@ -348,12 +357,12 @@ def set_wallpaper(path, source="user"):
     except OSError:
         pass
 
-    daemon = wallpaper_daemon()
     if daemon:
         # плавная смена: awww/swww (если установлены)
-        ensure_daemon(f"{daemon}-daemon")
+        if not running:
+            ensure_daemon(f"{daemon}-daemon")
         r = subprocess.run([daemon, "img", str(path), "--transition-type", "fade",
-                            "--transition-duration", "0.6", "--transition-fps", "60"],
+                            "--transition-duration", "0.5", "--transition-fps", "30"],
                            capture_output=True)
         if r.returncode == 0:
             for pid in swaybg_pids():
@@ -389,9 +398,7 @@ def set_wallpaper(path, source="user"):
 # ------------------------------------------------------------------ reload ---
 def reload_apps(notify=True):
     # waybar: SIGUSR2 перечитывает и конфиг, и style.css
-    if subprocess.run(["pgrep", "-x", "waybar"], capture_output=True).returncode == 0:
-        subprocess.run(["pkill", "-USR2", "-x", "waybar"])
-    else:
+    if subprocess.run(["pkill", "-USR2", "-x", "waybar"], capture_output=True).returncode != 0:
         subprocess.run(["niri", "msg", "action", "spawn", "--", "waybar"],
                        capture_output=True)
     subprocess.run(["makoctl", "reload"], capture_output=True)
@@ -402,7 +409,7 @@ def reload_apps(notify=True):
 
 
 # -------------------------------------------------------------------- apply ---
-def apply(name, with_wallpaper=True, force_wallpaper=False):
+def apply(name, with_wallpaper=True, force_wallpaper=False, notify=True):
     theme = load_theme(name)
     vars_ = tokens(theme)
 
@@ -428,7 +435,7 @@ def apply(name, with_wallpaper=True, force_wallpaper=False):
             changed |= before != str(path)
 
     if changed:
-        reload_apps()
+        reload_apps(notify=notify)
     return theme
 
 
@@ -669,7 +676,7 @@ def main(argv):
         p = gen_wallpaper(th, name)
         print(p)
     elif cmd == "reload":
-        apply(read_state().get("theme") or "violet")
+        apply(read_state().get("theme") or "violet", notify=False)
         print("перечитано")
     elif cmd == "list":
         cur = read_state().get("theme")
